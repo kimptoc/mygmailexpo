@@ -8,8 +8,16 @@ jobs:
   publish_preview_update:
     name: Publish preview update
     type: update
+    hooks:
+      # constants/build-info.json is gitignored, and bundling fails without it.
+      after_install_node_modules:
+        - run: npm run build:info
     params:
       branch: ${{ github.ref_name || 'test' }}
   deploy_website:
     name: Deploy website
     type: deploy
+    hooks:
+      # constants/build-info.json is gitignored, and bundling fails without it.
+      after_install_node_modules:
+        - run: npm run build:info
