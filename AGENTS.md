@@ -73,8 +73,8 @@ npm run draft        # Publish preview update and website (workflow)
 
 ```bash
 npx eas-cli@latest build --platform ios -s          # Use EAS to build for iOS platform and submit to App Store
-npx eas-cli@latest build --platform android -s      # Use EAS to build for Android platform and submit to Google Play Store
-npm run deploy                                      # Deploy to production (workflow)
+npm run build:android                               # Build an installable Android APK (workflow); Android is not published on Google Play
+npm run deploy                                      # Deploy iOS to production (workflow)
 ```
 
 ## Development Guidelines

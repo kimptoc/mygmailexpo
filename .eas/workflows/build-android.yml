@@ -1,0 +1,15 @@
+name: Build Android app
+
+# Builds an APK that installs straight from its Expo build page. Android is not published on Google Play.
+# Start it by hand with `npm run build:android`.
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  build_android:
+    name: Build installable Android app
+    type: build
+    params:
+      platform: android
+      profile: preview

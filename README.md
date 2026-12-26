@@ -39,9 +39,13 @@ Run `npm run draft` to [publish a preview update](https://docs.expo.dev/eas/work
 
 Run `npm run development-builds` to [create a development build](https://docs.expo.dev/eas/workflows/examples/create-development-builds/). Note - you'll need to follow the [Prerequisites](https://docs.expo.dev/eas/workflows/examples/create-development-builds/#prerequisites) to ensure you have the correct emulator setup on your machine.
 
-### Production Deployments
+### Android Builds
 
-Run `npm run deploy` to [deploy to production](https://docs.expo.dev/eas/workflows/examples/deploy-to-production/). Note - you'll need to follow the [Prerequisites](https://docs.expo.dev/eas/workflows/examples/deploy-to-production/#prerequisites) to ensure you're set up to submit to the Apple and Google stores.
+Android is installed directly rather than published on Google Play. Merging to `main` runs [`build-android.yml`](./.eas/workflows/build-android.yml), which builds an APK with the `preview` profile. Open the finished build on [expo.dev](https://expo.dev/accounts/kimptoc/projects/mygmailexpo/builds) on an Android device to install it. To start a build without merging, run `npm run build:android`.
+
+### Production Deployments (iOS)
+
+Merging to `main` also runs [`deploy-to-production.yml`](./.eas/workflows/deploy-to-production.yml), which builds the iOS app and submits it to the App Store, or publishes an update when the native code hasn't changed. Run `npm run deploy` to start it by hand. Note - you'll need to follow the [Prerequisites](https://docs.expo.dev/eas/workflows/examples/deploy-to-production/#prerequisites) to ensure you're set up to submit to the Apple store.
 
 ## Hosting
 
