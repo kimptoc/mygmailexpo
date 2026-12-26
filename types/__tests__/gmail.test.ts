@@ -29,6 +29,8 @@ describe('gmail helpers', () => {
       ['"Back\\\\slash" <b@example.com>', 'Back\\slash'],
       ['"Team <Support>" <help@example.com>', 'Team <Support>'],
       ['"" <only.email@example.com>', 'only.email'],
+      ['"Doe, Jane" (work) <jane@example.com>', 'Doe, Jane'],
+      ['(work) "Doe, Jane" <jane@example.com>', 'Doe, Jane'],
     ])('should unquote the display name in %s', (from, expected) => {
       expect(getFromName(from)).toBe(expected);
     });

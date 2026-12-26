@@ -15,7 +15,7 @@ describe('decodeHtmlEntities', () => {
     expect(decodeHtmlEntities('&amp;lt;')).toBe('&lt;');
   });
 
-  it.each(['&unknown;', '&#0;', '&#x110000;', 'AT&T; R&D', 'a & b'])(
+  it.each(['&unknown;', '&constructor;', '&#0;', '&#1;', '&#x7F;', '&#xD800;', '&#x110000;', 'AT&T; R&D', 'a & b'])(
     'leaves %s unchanged',
     (input) => {
       expect(decodeHtmlEntities(input)).toBe(input);

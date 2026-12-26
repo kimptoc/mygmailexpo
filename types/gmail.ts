@@ -110,8 +110,9 @@ export interface EmailListState {
 
 // Helper functions ported from KMP app
 export function getFromName(from: string): string {
-  // Quoted display names, e.g. "Doe, Jane" <jane@example.com>
-  const quotedMatch = from.match(/^\s*"((?:\\.|[^"\\])*)"\s*(?=<|$)/);
+  // Quoted display names, e.g. "Doe, Jane" <jane@example.com>, optionally with
+  // (comments) around the name
+  const quotedMatch = from.match(/^(?:\s*\([^()]*\))*\s*"((?:\\.|[^"\\])*)"\s*(?:\([^()]*\)\s*)*(?=<|$)/);
   if (quotedMatch) {
     const name = quotedMatch[1].replace(/\\(.)/g, '$1').trim();
     if (name) return name;
