@@ -52,8 +52,12 @@ const EmailDetailScreen = () => {
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [webViewHeight, setWebViewHeight] = useState(windowHeight - 250);
   const [iframeHeight, setIframeHeight] = useState(300);
-  const iframeRef = useRef<HTMLIFrameElement | null>(null);
   const measuredHeightRef = useRef(false);
+  const [isPinching, setIsPinching] = useState(false);
+  const [isZoomed, setIsZoomed] = useState(false);
+  const scrollViewRef = useRef<ScrollView | null>(null);
+  const scrollOffsetRef = useRef(0);
+  const pendingScrollRef = useRef<number | null>(null);
   
   const backgroundColor = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
@@ -69,32 +73,15 @@ const EmailDetailScreen = () => {
     }
   }, [id]);
 
+  // Use a window-based fallback height until the email reports its real one.
+  // After that the email itself re-reports whenever its width changes.
   useEffect(() => {
-    setWebViewHeight(windowHeight - 250);
-  }, [windowHeight]);
-
-  // On web, give the iframe a viewport-based fallback height until the email
-  // reports its real content height. On resize, re-measure from the iframe
-  // (same-origin) instead of resetting to the fallback, which would clip the
-  // email's lower content.
-  useEffect(() => {
-    if (Platform.OS !== 'web') return;
-
-    if (!measuredHeightRef.current) {
+    if (measuredHeightRef.current) return;
+    if (Platform.OS === 'web') {
       setIframeHeight(Math.max(300, windowHeight - 250));
+    } else {
+      setWebViewHeight(windowHeight - 250);
     }
-
-    const measureFromIframe = () => {
-      const height = iframeRef.current?.contentDocument?.documentElement?.scrollHeight;
-      if (height && height > 0) {
-        measuredHeightRef.current = true;
-        setIframeHeight(height);
-      }
-    };
-
-    const onResize = () => requestAnimationFrame(measureFromIframe);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
   }, [windowHeight]);
 
   // Listen for iframe height messages on web
@@ -333,7 +320,21 @@ const EmailDetailScreen = () => {
       </View>
 
       {email && (
-        <ScrollView style={styles.content}>
+        <ScrollView
+          ref={scrollViewRef}
+          style={styles.content}
+          scrollEnabled={!isPinching}
+          scrollEventThrottle={16}
+          onScroll={(event) => {
+            scrollOffsetRef.current = event.nativeEvent.contentOffset.y;
+          }}
+          onContentSizeChange={() => {
+            // The email was just resized by a pinch: keep the pinched spot in place.
+            if (pendingScrollRef.current === null) return;
+            scrollViewRef.current?.scrollTo({ y: pendingScrollRef.current, animated: false });
+            pendingScrollRef.current = null;
+          }}
+        >
           <View style={styles.emailHeader}>
             <ThemedText type="title" style={styles.subject}>{email.subject}</ThemedText>
             
@@ -379,7 +380,6 @@ const EmailDetailScreen = () => {
             {email.htmlBody ? (
               Platform.OS === 'web' ? (
                 <iframe
-                  ref={iframeRef}
                   srcDoc={htmlContent || ''}
                   style={{
                     width: '100%',
@@ -395,7 +395,10 @@ const EmailDetailScreen = () => {
                   originWhitelist={['*']}
                   source={{ html: htmlContent || '' }}
                   style={{ height: webViewHeight, backgroundColor: 'transparent' }}
-                  scrollEnabled={false}
+                  // iOS only: lets a zoomed-in email pan sideways.
+                  scrollEnabled={isZoomed}
+                  bounces={false}
+                  setBuiltInZoomControls={false}
                   injectedJavaScript={getEmailWebViewInjectedJavaScript('native')}
                   onMessage={(event: any) => {
                     const data = event?.nativeEvent?.data;
@@ -403,6 +406,16 @@ const EmailDetailScreen = () => {
                     let height: number | null = null;
                     try {
                       const payload = JSON.parse(data);
+                      if (payload?.type === 'emailPinch') {
+                        setIsPinching(payload.active === true);
+                        if (!payload.active) {
+                          setIsZoomed(payload.zoomed === true);
+                          pendingScrollRef.current = payload.scrollBy
+                            ? Math.max(0, scrollOffsetRef.current + payload.scrollBy)
+                            : null;
+                        }
+                        return;
+                      }
                       if (payload && typeof payload.height === 'number') {
                         height = payload.height;
                       }
@@ -413,6 +426,7 @@ const EmailDetailScreen = () => {
                       }
                     }
                     if (height && height > 0) {
+                      measuredHeightRef.current = true;
                       setWebViewHeight(height);
                     }
                   }}
