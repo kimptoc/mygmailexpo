@@ -110,6 +110,13 @@ export interface EmailListState {
 
 // Helper functions ported from KMP app
 export function getFromName(from: string): string {
+  // Quoted display names, e.g. "Doe, Jane" <jane@example.com>
+  const quotedMatch = from.match(/^\s*"((?:\\.|[^"\\])*)"\s*(?=<|$)/);
+  if (quotedMatch) {
+    const name = quotedMatch[1].replace(/\\(.)/g, '$1').trim();
+    if (name) return name;
+    from = from.slice(quotedMatch[0].length);
+  }
   // Extract name from "Name <email@example.com>" format
   const nameMatch = from.match(/^([^<]+)</);
   if (nameMatch) {
@@ -136,9 +143,11 @@ export function getFromEmail(from: string): string {
   return from;
 }
 
-export function getSmartFormattedDate(timestamp: number): string {
+// `today` is any time on the current day. It is a parameter so that callers
+// re-render, and memoized results are recomputed, when the day changes.
+export function getSmartFormattedDate(timestamp: number, today: number): string {
   const date = new Date(timestamp);
-  const now = new Date();
+  const now = new Date(today);
   
   const isToday =
     date.getDate() === now.getDate() &&

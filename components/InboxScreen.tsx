@@ -28,6 +28,7 @@ import BatchErrorModal from '@/components/BatchErrorModal';
 import ComposeEmailModal from '@/components/ComposeEmailModal';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 
+import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useEmailSelection } from '@/hooks/useEmailSelection';
 import { getSelectionAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
@@ -38,6 +39,7 @@ export function InboxScreen() {
   const { authState, signIn, signOut, getAccessToken } = useAuth();
   const { width } = useWindowDimensions();
   const isLargeScreen = width > 600;
+  const currentDay = useCurrentDay();
   const iconSize = isLargeScreen ? 28 : 22;
   const { 
     getEmailsByLabel, 
@@ -392,6 +394,7 @@ export function InboxScreen() {
     ({ item }: { item: Email }) => (
       <EmailItem 
         email={item} 
+        currentDay={currentDay}
         onPress={() => handleEmailPress(item)} 
         onLongPress={() => handleEmailLongPress(item)}
         onAvatarPress={() => toggleSelection(item.id)}
@@ -401,7 +404,7 @@ export function InboxScreen() {
         currentFolderId={currentFolder?.id || 'INBOX'}
       />
     ),
-    [handleEmailPress, handleEmailLongPress, toggleSelection, selectedIds, isSelectionMode, labelsMap, currentFolder]
+    [handleEmailPress, handleEmailLongPress, toggleSelection, selectedIds, isSelectionMode, labelsMap, currentFolder, currentDay]
   );
 
   const renderFooter = useCallback(() => {
@@ -690,6 +693,7 @@ export function InboxScreen() {
         <FlatList
           data={visibleEmails}
           renderItem={renderEmail}
+          extraData={currentDay}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl

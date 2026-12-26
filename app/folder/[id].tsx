@@ -13,6 +13,7 @@ import { useLocalSearchParams, router } from 'expo-router';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useGmailApi } from '@/services/gmailApi';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailItem } from '@/components/EmailItem';
@@ -23,6 +24,7 @@ import { getGmailFolderUrl } from '@/utils/gmail-web-links';
 const FolderScreen = () => {
   const { id, name } = useLocalSearchParams<{ id: string; name: string }>();
   const { signIn } = useAuth();
+  const currentDay = useCurrentDay();
   const { getEmailsByLabel } = useGmailApi();
   const [emails, setEmails] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -77,6 +79,7 @@ const FolderScreen = () => {
   const renderEmailItem = ({ item }: { item: any }) => (
     <EmailItem
       email={item}
+      currentDay={currentDay}
       onPress={() => handleEmailPress(item)}
     />
   );
@@ -127,6 +130,7 @@ const FolderScreen = () => {
         <FlatList
           data={emails}
           renderItem={renderEmailItem}
+          extraData={currentDay}
           keyExtractor={(item) => item.id}
           refreshControl={
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
