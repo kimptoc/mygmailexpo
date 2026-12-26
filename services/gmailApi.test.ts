@@ -1,3 +1,4 @@
+import { matchesEmailSearch } from '@/utils/email-filter';
 import { base64UrlEncode } from '@/utils/emailEncoder';
 import { GmailApiService } from './gmailApi';
 import { withAuthRetryFactory, GmailApiError } from './gmailApiAuth';
@@ -151,5 +152,32 @@ describe('GmailApiService batch progress', () => {
       succeeded: 2,
       failed: 1,
     });
+  });
+});
+
+describe('GmailApiService snippets', () => {
+  const message = {
+    id: 'm1',
+    threadId: 't1',
+    internalDate: '0',
+    snippet: 'He&#39;s with Chris &amp; Sandra',
+    payload: { headers: [] },
+  };
+  const originalFetch = global.fetch;
+
+  beforeEach(() => {
+    const response = { ok: true, status: 200, json: async () => message };
+    global.fetch = jest.fn().mockResolvedValue(response) as any;
+    (fetchWithBackoff as jest.Mock).mockResolvedValue(response);
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it.each(['getEmailMinimal', 'getEmailDetail'])('%s decodes HTML entities', async (method) => {
+    const email = await (new GmailApiService() as any)[method]('token', 'm1');
+    expect(email.snippet).toBe("He's with Chris & Sandra");
+    expect(matchesEmailSearch(email, "he's")).toBe(true);
   });
 });
