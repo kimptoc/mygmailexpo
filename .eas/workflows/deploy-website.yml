@@ -1,0 +1,17 @@
+name: Deploy website to production
+
+on:
+  push:
+    branches: ['main']
+
+jobs:
+  deploy_website:
+    name: Deploy production website
+    type: deploy
+    environment: production
+    hooks:
+      # constants/build-info.json is gitignored, and the web export fails without it.
+      after_install_node_modules:
+        - run: npm run build:info
+    params:
+      prod: true

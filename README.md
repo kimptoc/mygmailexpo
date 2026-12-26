@@ -53,13 +53,13 @@ Expo offers hosting for websites and API functions via EAS Hosting. See the [Get
 
 ### Web Deployment
 
-The web build (including the `/auth/token` API route) is deployed to EAS Hosting:
+The web build (including the `/auth/token` API route) is deployed to EAS Hosting at https://mygmailexpo.expo.app/. Merging to `main` deploys it automatically through [`deploy-website.yml`](./.eas/workflows/deploy-website.yml). To redeploy `main` without a merge:
 
 ```bash
-npm run deploy:web
+npx eas-cli@latest workflow:run deploy-website.yml --ref main
 ```
 
-This exports the web app and runs `eas deploy --environment production`. The Google OAuth client secret is kept server-side in the `/auth/token` route and is supplied as the EAS environment variable `GOOGLE_CLIENT_SECRET` (create it with `npx eas-cli@latest env:set --name GOOGLE_CLIENT_SECRET --value <secret> --environment production --visibility sensitive` — EAS Hosting does not deploy variables with `secret` visibility). It must never be added to `app.json` or bundled into client code.
+To export and deploy from your own machine instead, run `npm run deploy:web -- --prod`; without `--prod` it only creates a preview URL and the live site does not change. Both routes use the EAS `production` environment. The Google OAuth client secret is kept server-side in the `/auth/token` route and is supplied as the EAS environment variable `GOOGLE_CLIENT_SECRET` (create it with `npx eas-cli@latest env:set --name GOOGLE_CLIENT_SECRET --value <secret> --environment production --visibility sensitive` — EAS Hosting does not deploy variables with `secret` visibility). It must never be added to `app.json` or bundled into client code.
 
 
 ## Get a fresh project
