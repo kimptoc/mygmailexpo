@@ -11,7 +11,7 @@
         "image": "latest"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-54"
       }
     },
     "development-simulator": {
@@ -27,7 +27,7 @@
         "image": "latest"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-54"
       }
     },
     "production": {
@@ -37,7 +37,7 @@
         "image": "latest"
       },
       "ios": {
-        "image": "latest"
+        "image": "sdk-54"
       }
     }
   },
