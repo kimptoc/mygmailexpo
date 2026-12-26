@@ -17,6 +17,11 @@ describe('buildEmailHtml', () => {
     expect(html).toContain('<p>Main text</p>');
   });
 
+  it("overrides a fixed page height set by the email's own CSS", () => {
+    const html = buildEmailHtml({ ...baseOptions, heightChannel: 'parent' });
+    expect(html).toMatch(/html:root, html:root > body \{\s*height: auto !important;/);
+  });
+
   it('applies the provided theme colours', () => {
     const html = buildEmailHtml({
       ...baseOptions,
