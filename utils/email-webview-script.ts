@@ -25,6 +25,13 @@ const POST_NATIVE = `
 const PINCH_ZOOM = `
       var MAX_USER_ZOOM = 4;
       var pinch = null;
+      var pinchScrollBy = 0;
+      var lastCanPan = false;
+      function reportCanPan(canPan) {
+        if (canPan === lastCanPan) return;
+        lastCanPan = canPan;
+        postNative({ type: 'emailPan', canPan: canPan });
+      }
       function touchDistance(touches) {
         return Math.hypot(
           touches[0].clientX - touches[1].clientX,
@@ -62,14 +69,11 @@ const PINCH_ZOOM = `
         root.style.transform = '';
         root.style.transformOrigin = '';
         userZoom = Math.max(1, userZoom * ended.ratio);
-        // Sent before the new height so the host can keep the pinched spot still.
-        postNative({
-          type: 'emailPinch',
-          active: false,
-          zoomed: userZoom > 1.01,
-          scrollBy: ended.y * (ended.ratio - 1)
-        });
+        postNative({ type: 'emailPinch', active: false });
+        // Sent with the new height so the host can keep the pinched spot still.
+        pinchScrollBy = ended.y * (ended.ratio - 1);
         reportHeight();
+        pinchScrollBy = 0;
         root.scrollLeft = contentX * ended.ratio - ended.x;
       }
       // Emails can carry their own viewport tag. Without a minimum scale the
@@ -88,7 +92,7 @@ export function getEmailWebViewInjectedJavaScript(
 ): string {
   const postMessage =
     channel === 'native'
-      ? `postNative({ type: 'iframeHeight', height: h });`
+      ? `postNative({ type: 'iframeHeight', height: h, scrollBy: pinchScrollBy });`
       : `window.parent.postMessage({ type: 'iframeHeight', height: h }, '*');`;
 
   return `
@@ -141,17 +145,19 @@ export function getEmailWebViewInjectedJavaScript(
         fitScale = scale;
         applyScale(availableWidth, fitScale, userZoom);
         // Anything still wider than the screen can be reached by panning.
-        setStyle(root, 'overflow-x', root.scrollWidth > availableWidth + 1 ? 'auto' : 'hidden');
+        var canPan = root.scrollWidth > availableWidth + 1;
+        setStyle(root, 'overflow-x', canPan ? 'auto' : 'hidden');
+        ${channel === 'native' ? 'reportCanPan(canPan);' : ''}
         root.scrollLeft = scrollLeft;
       }
       function reportHeight() {
         if (pinching) return;
         fitToWidth();
         // scrollHeight is never less than the frame's own height, so it can't
-        // tell the host to shrink. Use the content box when the scale changes.
+        // tell the host to shrink. Use the content box when the layout changes.
         var h = Math.ceil(root.getBoundingClientRect().height);
+        var layout = [root.clientWidth, fitScale, userZoom, h].join('|');
         if (root.scrollHeight > root.clientHeight) h = Math.max(h, root.scrollHeight);
-        var layout = [root.clientWidth, fitScale, userZoom].join('|');
         if (layout === lastLayout) h = Math.max(h, lastHeight);
         lastLayout = layout;
         if (h > 0 && h !== lastHeight) {

@@ -54,7 +54,7 @@ const EmailDetailScreen = () => {
   const [iframeHeight, setIframeHeight] = useState(300);
   const measuredHeightRef = useRef(false);
   const [isPinching, setIsPinching] = useState(false);
-  const [isZoomed, setIsZoomed] = useState(false);
+  const [canPanEmail, setCanPanEmail] = useState(false);
   const scrollViewRef = useRef<ScrollView | null>(null);
   const scrollOffsetRef = useRef(0);
   const pendingScrollRef = useRef<number | null>(null);
@@ -395,8 +395,8 @@ const EmailDetailScreen = () => {
                   originWhitelist={['*']}
                   source={{ html: htmlContent || '' }}
                   style={{ height: webViewHeight, backgroundColor: 'transparent' }}
-                  // iOS only: lets a zoomed-in email pan sideways.
-                  scrollEnabled={isZoomed}
+                  // iOS only: lets an email wider than the screen pan sideways.
+                  scrollEnabled={canPanEmail}
                   bounces={false}
                   setBuiltInZoomControls={false}
                   injectedJavaScript={getEmailWebViewInjectedJavaScript('native')}
@@ -408,14 +408,15 @@ const EmailDetailScreen = () => {
                       const payload = JSON.parse(data);
                       if (payload?.type === 'emailPinch') {
                         setIsPinching(payload.active === true);
-                        if (!payload.active) {
-                          setIsZoomed(payload.zoomed === true);
-                          pendingScrollRef.current = payload.scrollBy
-                            ? Math.max(0, scrollOffsetRef.current + payload.scrollBy)
-                            : null;
-                        }
                         return;
                       }
+                      if (payload?.type === 'emailPan') {
+                        setCanPanEmail(payload.canPan === true);
+                        return;
+                      }
+                      pendingScrollRef.current = payload?.scrollBy
+                        ? Math.max(0, scrollOffsetRef.current + payload.scrollBy)
+                        : null;
                       if (payload && typeof payload.height === 'number') {
                         height = payload.height;
                       }

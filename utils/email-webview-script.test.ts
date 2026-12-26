@@ -38,7 +38,7 @@ describe('getEmailWebViewInjectedJavaScript', () => {
   it('posts a typed JSON message via ReactNativeWebView for the native channel', () => {
     const js = getEmailWebViewInjectedJavaScript('native');
     expect(js).toContain('window.ReactNativeWebView.postMessage');
-    expect(js).toContain("postNative({ type: 'iframeHeight', height: h })");
+    expect(js).toContain("postNative({ type: 'iframeHeight', height: h, scrollBy: pinchScrollBy })");
   });
 
   it.each(['native', 'parent'] as const)('is valid JavaScript for the %s channel', (channel) => {
@@ -56,6 +56,7 @@ describe('getEmailWebViewInjectedJavaScript', () => {
 
   it('handles pinch zoom itself only in the native app, leaving browsers to do their own', () => {
     expect(getEmailWebViewInjectedJavaScript('native')).toContain("type: 'emailPinch'");
-    expect(getEmailWebViewInjectedJavaScript('parent')).not.toContain('emailPinch');
+    expect(getEmailWebViewInjectedJavaScript('native')).toContain("type: 'emailPan'");
+    expect(getEmailWebViewInjectedJavaScript('parent')).not.toMatch(/emailPinch|emailPan|reportCanPan/);
   });
 });
