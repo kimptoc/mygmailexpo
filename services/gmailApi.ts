@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from '@/utils/html-entities';
 import { useAuth } from '@/contexts/AuthContext';
 import { GmailLabel } from '@/types/folder';
 import { Email, EmailDetail } from '@/types/gmail';
@@ -166,7 +167,7 @@ export class GmailApiService {
         labelIds: data.labelIds || [],
         subject,
         from,
-        snippet: data.snippet || '',
+        snippet: decodeHtmlEntities(data.snippet || ''),
         receivedDate: parseInt(data.internalDate),
         isUnread: data.labelIds?.includes('UNREAD') || false,
       };
@@ -205,7 +206,7 @@ export class GmailApiService {
         to: getHeader('to'),
         cc: getHeader('cc'),
         bcc: getHeader('bcc'),
-        snippet: data.snippet || '',
+        snippet: decodeHtmlEntities(data.snippet || ''),
         receivedDate: parseInt(data.internalDate),
         isUnread: data.labelIds?.includes('UNREAD') || false,
       };

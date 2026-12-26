@@ -10,6 +10,7 @@ import { IconSymbol } from './ui/icon-symbol';
 
 interface EmailItemProps {
   email: Email;
+  currentDay: number;
   onPress: () => void;
   onLongPress?: () => void;
   onAvatarPress?: () => void;
@@ -27,6 +28,7 @@ const AVATAR_COLORS = [
 
 export function EmailItem({ 
   email, 
+  currentDay,
   onPress, 
   onLongPress,
   onAvatarPress,
@@ -45,7 +47,7 @@ export function EmailItem({
 
   const senderName = getFromName(email.from);
   const firstLetter = senderName.charAt(0).toUpperCase() || '?';
-  const formattedDate = getSmartFormattedDate(email.receivedDate);
+  const formattedDate = getSmartFormattedDate(email.receivedDate, currentDay);
 
   // Generate color based on sender name
   const colorIndex = Math.abs(

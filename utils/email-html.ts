@@ -60,6 +60,12 @@ export function buildEmailHtml({
               max-width: 100vw;
               overflow: hidden;
             }
+            /* Emails often set html and body to height: 100%, which clips them to
+               the frame and hides their real height from the height script.
+               :root outranks the email's own html/body rules. */
+            html:root, html:root > body {
+              height: auto !important;
+            }
             table, img, div {
               max-width: 100%;
               width: auto;
