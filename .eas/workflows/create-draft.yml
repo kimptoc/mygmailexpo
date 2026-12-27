@@ -1,8 +1,6 @@
 name: Create draft
 
-on:
-  push:
-    branches: ['*']
+# No `on` trigger: Expo's workflow minutes are limited, so start it by hand with `npm run draft`.
 
 jobs:
   publish_preview_update:

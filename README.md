@@ -33,7 +33,7 @@ This project is configured to use [EAS Workflows](https://docs.expo.dev/eas/work
 
 ### Previews
 
-Run `npm run draft` to [publish a preview update](https://docs.expo.dev/eas/workflows/examples/publish-preview-update/) of your project, which can be viewed in Expo Go or in a development build.
+Run `npm run draft` to [publish a preview update](https://docs.expo.dev/eas/workflows/examples/publish-preview-update/) of your project, which can be viewed in Expo Go or in a development build, along with a preview of the website. It uses the Expo plan's limited workflow minutes, so it only runs when you start it; pushing a branch doesn't.
 
 ### Development Builds
 
@@ -47,6 +47,8 @@ Android is installed directly rather than published on Google Play, as an APK bu
 
 - On the [Expo builds page](https://expo.dev/accounts/kimptoc/projects/mygmailexpo/builds), choose "Build from GitHub" with ref `main`, platform Android and profile `preview`.
 - Run `npm run build:android`, which starts [`build-android.yml`](./.eas/workflows/build-android.yml).
+
+An installed APK can also receive JavaScript changes as an update, without a new build. Merging to `main` doesn't send one. From an up-to-date checkout of `main`, run `npm run update:android`. It bundles on your own machine, so it uses no Expo builds or workflow minutes. Changes to native code still need a new build.
 
 ### Production Deployments (iOS)
 
