@@ -533,13 +533,16 @@ export function InboxScreen() {
     return (
       <View style={[styles.container, { backgroundColor }]}>
         <View style={[styles.header, { borderBottomColor: textColor + '20' }]}>
-          <View style={styles.headerLeft}>
+          <View style={styles.headerAccount}>
             <View style={styles.folderSelector}>
               <IconSymbol name="folder" size={20} color={tintColor} />
-              <Text style={[styles.headerTitle, { color: textColor }]}>
+              <Text numberOfLines={1} style={[styles.headerTitle, { color: textColor }]}>
                 {currentFolder ? currentFolder.name : 'Inbox'}
               </Text>
             </View>
+            <Text numberOfLines={1} style={[styles.headerSubtitle, { color: textColor + '80' }]}>
+              {userEmail}
+            </Text>
           </View>
         </View>
         <FlatList
@@ -676,17 +679,17 @@ export function InboxScreen() {
         </>
       ) : (
         <View style={[styles.header, { borderBottomColor: textColor + '20' }]}>
-          <View style={styles.headerLeft}>
-            <TouchableOpacity onPress={() => openFolderModal(false)}>
+          <View style={styles.headerAccount}>
+            <TouchableOpacity onPress={() => openFolderModal(false)} style={styles.folderSelectorButton}>
               <View style={styles.folderSelector}>
                 <IconSymbol name="folder" size={20} color={tintColor} />
-                <Text style={[styles.headerTitle, { color: textColor }]}>
+                <Text numberOfLines={1} style={[styles.headerTitle, { color: textColor }]}>
                   {currentFolder ? currentFolder.name : 'Inbox'}
                 </Text>
                 <IconSymbol name="chevron.down" size={16} color={textColor + '80'} />
               </View>
             </TouchableOpacity>
-            <Text style={[styles.headerSubtitle, { color: textColor + '80' }]}>
+            <Text numberOfLines={1} style={[styles.headerSubtitle, { color: textColor + '80' }]}>
               {userEmail}
             </Text>
           </View>
@@ -837,13 +840,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
   },
+  headerAccount: {
+    flex: 1,
+    marginRight: 8,
+  },
+  folderSelectorButton: {
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
   folderSelector: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingVertical: 4,
-    marginBottom: 4,
   },
   headerTitle: {
+    flexShrink: 1,
     fontSize: 24,
     fontWeight: '700',
     marginLeft: 8,
@@ -851,7 +862,6 @@ const styles = StyleSheet.create({
   },
   headerSubtitle: {
     fontSize: 13,
-    marginTop: 2,
   },
   headerActions: {
     flexDirection: 'row',
