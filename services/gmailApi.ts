@@ -3,6 +3,8 @@ import { decodeHtmlEntities } from '@/utils/html-entities';
 import { useAuth } from '@/contexts/AuthContext';
 import { GmailLabel } from '@/types/folder';
 import { Email, EmailDetail } from '@/types/gmail';
+import { LabelChange, searchCovers } from '@/utils/search-results';
+import { ALL_MAIL_ID } from '@/utils/folder-actions';
 import { GmailApiError, withAuthRetryFactory } from './gmailApiAuth';
 import { fetchWithBackoff } from './fetchWithBackoff';
 
@@ -115,12 +117,24 @@ export class GmailApiService {
     accessToken: string,
     labelId: string,
     maxResults: number = 20,
-    pageToken?: string
+    pageToken?: string,
+    searchQuery?: string
   ): Promise<{ emails: Email[]; nextPageToken?: string }> {
     try {
       let url = `${this.baseUrl}/messages?maxResults=${maxResults}`;
-      if (labelId !== 'ALL') {
+      if (labelId !== ALL_MAIL_ID) {
         url += `&labelIds=${encodeURIComponent(labelId)}`;
+      }
+
+      if (searchQuery) {
+        url += `&q=${encodeURIComponent(searchQuery)}`;
+      }
+
+      const coversTrashOrSpam = (['TRASH', 'SPAM'] as const).some(
+        folderId => folderId === labelId || searchCovers(searchQuery ?? '', folderId)
+      );
+      if (coversTrashOrSpam) {
+        url += '&includeSpamTrash=true';
       }
 
       if (pageToken) {
@@ -341,6 +355,16 @@ export class GmailApiService {
     }), onProgress);
   }
 
+  /** Makes a different label change to each email. */
+  async changeLabels(
+    accessToken: string,
+    changes: LabelChange[],
+    onProgress?: (progress: BatchProgress) => void
+  ): Promise<BatchResult> {
+    const bodies = new Map(changes.map(({ id, ...body }) => [id, body]));
+    return this.processEmailModifications(accessToken, [...bodies.keys()], id => bodies.get(id)!, onProgress);
+  }
+
   async sendEmail(accessToken: string, raw: string): Promise<void> {
     const response = await fetchWithBackoff(`${this.baseUrl}/messages/send`, {
       method: 'POST',
@@ -458,10 +482,11 @@ export const useGmailApi = () => {
   const getEmailsByLabel = async (
     labelId: string,
     maxResults: number = 20,
-    pageToken?: string
+    pageToken?: string,
+    searchQuery?: string
   ): Promise<{ emails: Email[]; nextPageToken?: string }> => {
     return withAuthRetry((token) =>
-      GmailApiService.getInstance().getEmailsByLabel(token, labelId, maxResults, pageToken)
+      GmailApiService.getInstance().getEmailsByLabel(token, labelId, maxResults, pageToken, searchQuery)
     );
   };
 
@@ -504,6 +529,15 @@ export const useGmailApi = () => {
     );
   };
 
+  const changeLabels = async (
+    changes: LabelChange[],
+    onProgress?: (progress: BatchProgress) => void
+  ): Promise<BatchResult> => {
+    return withAuthRetry((token) =>
+      GmailApiService.getInstance().changeLabels(token, changes, onProgress)
+    );
+  };
+
   const sendEmail = async (raw: string): Promise<void> => {
     return withAuthRetry((token) => GmailApiService.getInstance().sendEmail(token, raw));
   };
@@ -517,6 +551,7 @@ export const useGmailApi = () => {
     removeLabelFromEmails,
     addLabelsToEmails,
     moveEmailsToLabel,
+    changeLabels,
     sendEmail,
   };
 };

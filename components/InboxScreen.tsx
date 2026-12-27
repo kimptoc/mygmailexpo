@@ -32,9 +32,10 @@ import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useEmailSelection } from '@/hooks/useEmailSelection';
 import { useMarkInteractive } from '@/hooks/useMarkInteractive';
-import { getSelectionAction } from '@/utils/folder-actions';
+import { ALL_MAIL_ID, getEmailsAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
 import { reportFailure } from '@/utils/report-failure';
+import { applyMoveToResults, getMoveChanges, undoLabelChanges } from '@/utils/search-results';
 import {
   canAddLabel,
   getIdsWithLabel,
@@ -60,7 +61,8 @@ export function InboxScreen() {
     getLabels, 
     moveEmailsToLabel,
     removeLabelFromEmails,
-    addLabelsToEmails
+    addLabelsToEmails,
+    changeLabels
   } = useGmailApi();
   const { showToast, showUndoToast, triggerRefresh, onRefresh } = useToast();
   const backgroundColor = useThemeColor({}, 'background');
@@ -105,6 +107,9 @@ export function InboxScreen() {
   const [showComposeModal, setShowComposeModal] = useState(false);
   const [showFilterBar, setShowFilterBar] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  // The submitted search. While it is set, the list shows its results instead of the current folder.
+  const [activeSearch, setActiveSearch] = useState<{ query: string } | null>(null);
+  const latestLoadRef = useRef(0);
   const [filterLabel, setFilterLabel] = useState<GmailLabel | null>(null);
   const [showLabelFilterModal, setShowLabelFilterModal] = useState(false);
   const progressAnimation = useRef(new Animated.Value(0)).current;
@@ -117,11 +122,26 @@ export function InboxScreen() {
   }, [emailState.emails, keepSelected]);
 
   const userEmail = authState.status === 'authenticated' ? authState.userEmail : '';
-  const visibleEmails = useMemo(
-    () => filterEmails(emailState.emails, { labelId: filterLabel?.id, searchQuery }),
-    [emailState.emails, filterLabel?.id, searchQuery]
+  const folderId = activeSearch ? ALL_MAIL_ID : currentFolder?.id ?? 'INBOX';
+  // Gmail applies the label filter to a search, so that it covers more than the loaded results.
+  const searchLabelId = activeSearch ? filterLabel?.id : undefined;
+  const listSource = useMemo(
+    () => activeSearch
+      ? { labelId: searchLabelId ?? ALL_MAIL_ID, searchQuery: activeSearch.query }
+      : { labelId: currentFolder?.id ?? 'INBOX', searchQuery: undefined },
+    [activeSearch, searchLabelId, currentFolder]
   );
-  const isFilterActive = !!filterLabel || searchQuery.trim().length > 0;
+  // Text matching is only for folders: Gmail searches like from:bob don't appear in the email's text.
+  const visibleEmails = useMemo(
+    () => filterEmails(emailState.emails, {
+      labelId: filterLabel?.id,
+      searchQuery: activeSearch ? '' : searchQuery,
+    }),
+    [emailState.emails, filterLabel?.id, searchQuery, activeSearch]
+  );
+  const isFilterActive = !!filterLabel || !!activeSearch || searchQuery.trim().length > 0;
+  const canSubmitSearch = searchQuery.trim().length > 0 && searchQuery.trim() !== activeSearch?.query;
+  const listTitle = activeSearch ? 'Search results' : currentFolder?.name ?? 'Inbox';
   const progressRatio =
     actionLoading && batchProgress && batchProgress.total > 0
       ? batchProgress.processed / batchProgress.total
@@ -150,10 +170,13 @@ export function InboxScreen() {
     }
   }, [getLabels]);
 
-  const loadEmails = useCallback(async (folderId?: string, refresh = false) => {
+  const loadEmails = useCallback(async (refresh = false) => {
     const accessToken = getAccessToken();
     if (!accessToken) return;
 
+    // Anything still loading is for an older list, so its result is dropped.
+    const loadId = ++latestLoadRef.current;
+    setIsLoadingMore(false);
     if (refresh) {
       setIsRefreshing(true);
     } else {
@@ -161,8 +184,8 @@ export function InboxScreen() {
     }
 
     try {
-      const targetFolderId = folderId || 'INBOX';
-      const result = await getEmailsByLabel(targetFolderId, 20);
+      const result = await getEmailsByLabel(listSource.labelId, 20, undefined, listSource.searchQuery);
+      if (loadId !== latestLoadRef.current) return;
 
       setEmailState({
         emails: result.emails,
@@ -171,7 +194,8 @@ export function InboxScreen() {
         nextPageToken: result.nextPageToken,
       });
     } catch (error) {
-      reportFailure('Load emails', error);
+      reportFailure(listSource.searchQuery ? 'Search emails' : 'Load emails', error);
+      if (loadId !== latestLoadRef.current) return;
       setEmailState({
         emails: [],
         isLoading: false,
@@ -179,20 +203,26 @@ export function InboxScreen() {
         nextPageToken: undefined,
       });
     } finally {
-      setIsRefreshing(false);
+      if (loadId === latestLoadRef.current) setIsRefreshing(false);
     }
-  }, [getAccessToken, getEmailsByLabel]);
+  }, [getAccessToken, getEmailsByLabel, listSource]);
 
   const loadMoreEmails = useCallback(async () => {
-    if (isLoadingMore || !emailState.nextPageToken) return;
+    if (isLoadingMore || isRefreshing || emailState.isLoading || !emailState.nextPageToken) return;
 
     const accessToken = getAccessToken();
     if (!accessToken) return;
 
+    const loadId = latestLoadRef.current;
     setIsLoadingMore(true);
     try {
-      const folderId = currentFolder?.id || 'INBOX';
-      const result = await getEmailsByLabel(folderId, 20, emailState.nextPageToken);
+      const result = await getEmailsByLabel(
+        listSource.labelId,
+        20,
+        emailState.nextPageToken,
+        listSource.searchQuery
+      );
+      if (loadId !== latestLoadRef.current) return;
 
       setEmailState((prev) => ({
         ...prev,
@@ -203,25 +233,48 @@ export function InboxScreen() {
       console.error('Error loading more emails:', error);
       reportFailure('Load more emails', error);
     } finally {
-      setIsLoadingMore(false);
+      if (loadId === latestLoadRef.current) setIsLoadingMore(false);
     }
-  }, [getAccessToken, getEmailsByLabel, currentFolder, emailState.nextPageToken, isLoadingMore]);
+  }, [getAccessToken, getEmailsByLabel, listSource, emailState.nextPageToken, emailState.isLoading, isLoadingMore, isRefreshing]);
 
+  // Also reloads when the folder or search changes, because loadEmails does.
   useFocusEffect(
     useCallback(() => {
       loadLabels();
-      loadEmails(currentFolder?.id || 'INBOX');
-    }, [loadLabels, loadEmails, currentFolder])
+      loadEmails();
+    }, [loadLabels, loadEmails])
   );
+
+  // The list reloads by itself; this keeps the old emails from showing under the new heading.
+  const clearList = useCallback(() => {
+    clearSelection();
+    setEmailState({ emails: [], isLoading: true, error: undefined, nextPageToken: undefined });
+  }, [clearSelection]);
+
+  const handleClearSearch = useCallback(() => {
+    setSearchQuery('');
+    if (!activeSearch) return;
+    setActiveSearch(null);
+    clearList();
+  }, [activeSearch, clearList]);
+
+  const handleSubmitSearch = useCallback(() => {
+    const query = searchQuery.trim();
+    if (!query) {
+      handleClearSearch();
+      return;
+    }
+    setActiveSearch({ query });
+    clearList();
+  }, [searchQuery, handleClearSearch, clearList]);
 
   const handleEmailPress = useCallback((email: Email) => {
     if (isSelectionMode) {
       toggleSelection(email.id);
     } else {
-      const folderId = currentFolder?.id || 'INBOX';
       router.push(`/email/${email.id}?subject=${encodeURIComponent(email.subject)}&folderId=${encodeURIComponent(folderId)}`);
     }
-  }, [isSelectionMode, toggleSelection, currentFolder]);
+  }, [isSelectionMode, toggleSelection, folderId]);
 
   const handleEmailLongPress = useCallback((email: Email) => {
     if (!isSelectionMode) {
@@ -230,10 +283,9 @@ export function InboxScreen() {
   }, [isSelectionMode, enterSelectionMode]);
 
   const handleRefresh = useCallback(() => {
-    const folderId = currentFolder?.id || 'INBOX';
-    loadEmails(folderId, true);
+    loadEmails(true);
     loadLabels();
-  }, [currentFolder, loadEmails, loadLabels]);
+  }, [loadEmails, loadLabels]);
 
   useEffect(() => {
     return onRefresh(handleRefresh);
@@ -249,7 +301,21 @@ export function InboxScreen() {
     }
   }, [visibleEmails, selectedIds.size, selectAll, clearSelection]);
 
+  // Another list may have been opened while the emails were changing. If so, reload that one instead.
+  const updateListedEmails = useCallback((loadId: number, update: (emails: Email[]) => Email[]) => {
+    if (loadId === latestLoadRef.current) {
+      // Drops a reload that began before the change, as it could bring the old list back.
+      latestLoadRef.current += 1;
+      setIsRefreshing(false);
+      setIsLoadingMore(false);
+      setEmailState(prev => ({ ...prev, isLoading: false, emails: update(prev.emails) }));
+    } else {
+      triggerRefresh();
+    }
+  }, [triggerRefresh]);
+
   const handleRemoveLabelBatch = useCallback(async (idsToProcess?: string[]) => {
+    const loadId = latestLoadRef.current;
     setActionLoading(true);
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id ?? 'INBOX';
@@ -297,10 +363,7 @@ export function InboxScreen() {
       }
 
       const succeededIds = new Set(result.succeeded);
-      setEmailState(prev => ({
-        ...prev,
-        emails: prev.emails.filter(e => !succeededIds.has(e.id)),
-      }));
+      updateListedEmails(loadId, emails => emails.filter(e => !succeededIds.has(e.id)));
       clearSelection();
       loadLabels();
 
@@ -312,22 +375,33 @@ export function InboxScreen() {
       setActionLoading(false);
       setBatchProgress(null);
     }
-  }, [selectedIds, currentFolder, removeLabelFromEmails, addLabelsToEmails, moveEmailsToLabel, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
+  }, [selectedIds, currentFolder, removeLabelFromEmails, addLabelsToEmails, moveEmailsToLabel, clearSelection, loadLabels, showToast, showUndoToast, updateListedEmails, emailState.emails]);
 
   const handleMoveToFolder = useCallback(async (targetLabelId: string, idsToProcess?: string[]) => {
-    setActionLoading(true);
+    const loadId = latestLoadRef.current;
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id || 'INBOX';
+    // Search results can each be in a different folder.
+    const listedEmails = emailState.emails.filter(e => ids.includes(e.id));
+    const searchChanges = activeSearch ? getMoveChanges(listedEmails, targetLabelId) : null;
+    if (searchChanges?.length === 0) {
+      showToast(listedEmails.length > 0
+        ? `${listedEmails.length} email(s) already in this folder`
+        : 'These emails are no longer in the results');
+      clearSelection();
+      return;
+    }
+    setActionLoading(true);
     setBatchProgress({
       processed: 0,
-      total: ids.length,
+      total: searchChanges?.length ?? ids.length,
       succeeded: 0,
       failed: 0,
     });
     try {
-      const result = await moveEmailsToLabel(ids, targetLabelId, sourceFolderId, (progress) => {
-        setBatchProgress(progress);
-      });
+      const result = searchChanges
+        ? await changeLabels(searchChanges, setBatchProgress)
+        : await moveEmailsToLabel(ids, targetLabelId, sourceFolderId, setBatchProgress);
 
       if (result.failed.length > 0) {
         reportFailure('Move email', result.failed[0]);
@@ -350,7 +424,9 @@ export function InboxScreen() {
             label: 'Undo',
             undo: async () => {
               try {
-                throwIfAnyFailed(await moveEmailsToLabel(ids, sourceFolderId, targetLabelId));
+                throwIfAnyFailed(searchChanges
+                  ? await changeLabels(undoLabelChanges(searchChanges))
+                  : await moveEmailsToLabel(ids, sourceFolderId, targetLabelId));
               } catch (err) {
                 console.error('Error undoing email move:', err);
                 throw err;
@@ -361,10 +437,9 @@ export function InboxScreen() {
       }
 
       const succeededIds = new Set(result.succeeded);
-      setEmailState(prev => ({
-        ...prev,
-        emails: prev.emails.filter(e => !succeededIds.has(e.id)),
-      }));
+      updateListedEmails(loadId, emails => searchChanges
+        ? applyMoveToResults(emails, searchChanges, result.succeeded, activeSearch?.query ?? '')
+        : emails.filter(e => !succeededIds.has(e.id)));
       clearSelection();
       loadLabels();
 
@@ -376,7 +451,7 @@ export function InboxScreen() {
       setActionLoading(false);
       setBatchProgress(null);
     }
-  }, [selectedIds, moveEmailsToLabel, currentFolder, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
+  }, [selectedIds, moveEmailsToLabel, changeLabels, activeSearch, currentFolder, clearSelection, loadLabels, showToast, showUndoToast, updateListedEmails, emailState.emails]);
 
   // Adds or takes off a label while the emails stay in the list.
   const handleSetLabel = useCallback(async (targetLabelId: string, add: boolean, idsToProcess?: string[]) => {
@@ -487,22 +562,27 @@ export function InboxScreen() {
     } else {
       setCurrentFolder(folder);
       setFilterLabel(null);
-      setSearchQuery('');
+      handleClearSearch();
       setShowFilterBar(false);
-      loadEmails(folder.id);
     }
-  }, [isAddingLabel, isSelectionMode, loadEmails, handleMoveToFolder, handleSetLabel]);
+  }, [isAddingLabel, isSelectionMode, handleClearSearch, handleMoveToFolder, handleSetLabel]);
 
   const handleSelectFilterLabel = useCallback((label: GmailLabel) => {
     setFilterLabel(label);
     setShowLabelFilterModal(false);
-  }, []);
+    // Choosing the same label again doesn't reload the list, so it must stay.
+    if (activeSearch && label.id !== filterLabel?.id) clearList();
+  }, [activeSearch, filterLabel?.id, clearList]);
 
   const handleClearFilterLabel = useCallback(() => {
     setFilterLabel(null);
-  }, []);
+    if (activeSearch) clearList();
+  }, [activeSearch, clearList]);
 
-  const selectionAction = getSelectionAction(currentFolder?.id ?? 'INBOX');
+  const selectionAction = getEmailsAction(
+    folderId,
+    emailState.emails.filter(email => selectedIds.has(email.id))
+  );
   const allSelectedStarred =
     getIdsWithoutLabel(emailState.emails, Array.from(selectedIds), STARRED_LABEL_ID).length === 0;
 
@@ -517,10 +597,10 @@ export function InboxScreen() {
         isSelected={selectedIds.has(item.id)}
         isSelectionMode={isSelectionMode}
         labels={labelsMap}
-        currentFolderId={currentFolder?.id || 'INBOX'}
+        currentFolderId={folderId}
       />
     ),
-    [handleEmailPress, handleEmailLongPress, toggleSelection, selectedIds, isSelectionMode, labelsMap, currentFolder, currentDay]
+    [handleEmailPress, handleEmailLongPress, toggleSelection, selectedIds, isSelectionMode, labelsMap, folderId, currentDay]
   );
 
   const renderFooter = useCallback(() => {
@@ -545,12 +625,12 @@ export function InboxScreen() {
   const renderEmpty = useCallback(() => {
     if (emailState.isLoading) return null;
 
-    if (isFilterActive && emailState.emails.length > 0) {
+    if (activeSearch || (isFilterActive && emailState.emails.length > 0)) {
       return (
         <View style={styles.emptyContainer}>
           <IconSymbol name="magnifyingglass" size={64} color={textColor + '40'} />
           <Text style={[styles.emptyText, { color: textColor + '80' }]}>
-            No emails match your filter
+            {activeSearch ? 'No emails match your search' : 'No loaded emails match your filter'}
           </Text>
         </View>
       );
@@ -564,9 +644,19 @@ export function InboxScreen() {
         </Text>
       </View>
     );
-  }, [emailState.isLoading, emailState.emails.length, isFilterActive, currentFolder, textColor]);
+  }, [emailState.isLoading, emailState.emails.length, isFilterActive, activeSearch, currentFolder, textColor]);
 
-  if (emailState.isLoading && emailState.emails.length === 0) {
+  const skeletonList = (
+    <FlatList
+      data={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
+      renderItem={() => <EmailItemSkeleton />}
+      keyExtractor={(item) => item.toString()}
+    />
+  );
+  const isLoadingList = emailState.isLoading && emailState.emails.length === 0;
+
+  // While searching, the search box stays on screen.
+  if (isLoadingList && !activeSearch && !showFilterBar) {
     return (
       <View style={[styles.container, { backgroundColor }]}>
         <View style={[styles.header, { borderBottomColor: textColor + '20' }]}>
@@ -582,11 +672,7 @@ export function InboxScreen() {
             </Text>
           </View>
         </View>
-        <FlatList
-          data={[1, 2, 3, 4, 5, 6, 7, 8, 9, 10]}
-          renderItem={() => <EmailItemSkeleton />}
-          keyExtractor={(item) => item.toString()}
-        />
+        {skeletonList}
       </View>
     );
   }
@@ -597,7 +683,7 @@ export function InboxScreen() {
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
         onSelectFolder={handleSelectFolder}
-        currentFolderId={isAddingLabel ? undefined : currentFolder?.id}
+        currentFolderId={isAddingLabel || activeSearch ? undefined : currentFolder?.id}
         title={isAddingLabel ? 'Add Label' : undefined}
         folderFilter={isAddingLabel ? canAddLabel : undefined}
         canCreateLabel={isSelectionMode && !isAddingLabel}
@@ -643,7 +729,7 @@ export function InboxScreen() {
                 <>
                   {selectionAction === 'archive' && (
                     <TouchableOpacity
-                      onPress={() => handleRemoveLabelBatch()}
+                      onPress={() => activeSearch ? handleSetLabel('INBOX', false) : handleRemoveLabelBatch()}
                       style={styles.selectionActionButton}
                       accessibilityLabel="Archive"
                     >
@@ -738,9 +824,9 @@ export function InboxScreen() {
           <View style={styles.headerAccount}>
             <TouchableOpacity onPress={() => openFolderModal(false)} style={styles.folderSelectorButton}>
               <View style={styles.folderSelector}>
-                <IconSymbol name="folder" size={20} color={tintColor} />
+                <IconSymbol name={activeSearch ? 'magnifyingglass' : 'folder'} size={20} color={tintColor} />
                 <Text numberOfLines={1} style={[styles.headerTitle, { color: textColor }]}>
-                  {currentFolder ? currentFolder.name : 'Inbox'}
+                  {listTitle}
                 </Text>
                 <IconSymbol name="chevron.down" size={16} color={textColor + '80'} />
               </View>
@@ -777,14 +863,17 @@ export function InboxScreen() {
             <IconSymbol name="magnifyingglass" size={16} color={textColor + '80'} />
             <TextInput
               style={[styles.searchInput, { color: textColor }]}
-              placeholder="Search subject, sender, or snippet"
+              placeholder="Search all mail"
               placeholderTextColor={textColor + '80'}
               value={searchQuery}
               onChangeText={setSearchQuery}
+              onSubmitEditing={handleSubmitSearch}
+              returnKeyType="search"
+              autoCapitalize="none"
               autoCorrect={false}
             />
-            {searchQuery.length > 0 && (
-              <TouchableOpacity onPress={() => setSearchQuery('')} accessibilityLabel="Clear search">
+            {(searchQuery.length > 0 || activeSearch) && (
+              <TouchableOpacity onPress={handleClearSearch} hitSlop={12} accessibilityLabel="Clear search">
                 <IconSymbol name="xmark.circle.fill" size={16} color={textColor + '60'} />
               </TouchableOpacity>
             )}
@@ -812,8 +901,21 @@ export function InboxScreen() {
         </View>
       )}
 
+      {!isSelectionMode && showFilterBar && canSubmitSearch && (
+        <Pressable
+          onPress={handleSubmitSearch}
+          style={[styles.searchAllRow, { borderBottomColor: textColor + '20' }]}
+          accessibilityRole="button"
+        >
+          <IconSymbol name="magnifyingglass" size={18} color={tintColor} />
+          <Text style={[styles.searchAllText, { color: tintColor }]} numberOfLines={1}>
+            {filterLabel ? `Search ${filterLabel.name}` : 'Search all mail'} for “{searchQuery.trim()}”
+          </Text>
+        </Pressable>
+      )}
+
       {/* Email List */}
-      {emailState.error ? (
+      {isLoadingList ? skeletonList : emailState.error ? (
         <View style={[styles.centered, { flex: 1 }]}>
           <IconSymbol name="exclamationmark.triangle" size={48} color={textColor} />
           <ThemedText style={styles.errorText} selectable>
@@ -956,6 +1058,19 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: 14,
     padding: 0,
+  },
+  searchAllRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 16,
+    minHeight: 44,
+    gap: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  searchAllText: {
+    flex: 1,
+    fontSize: 14,
+    fontWeight: '500',
   },
   labelFilterChip: {
     flexDirection: 'row',

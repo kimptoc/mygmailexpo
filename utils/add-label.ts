@@ -64,11 +64,13 @@ export function isChipLabel(labelId: string): boolean {
 export function labelChangedMessage(labelId: string, added: boolean, count: number): string {
   if (labelId === STARRED_LABEL_ID) return `${count} email(s) ${added ? 'starred' : 'unstarred'}`;
   if (labelId === UNREAD_LABEL_ID) return `${count} email(s) marked as ${added ? 'unread' : 'read'}`;
+  if (labelId === 'INBOX' && !added) return `${count} email(s) archived`;
   return added ? `Label added to ${count} email(s)` : `Label removed from ${count} email(s)`;
 }
 
 export function labelUnchangedMessage(labelId: string, added: boolean, count: number): string {
   if (labelId === STARRED_LABEL_ID) return `${count} email(s) already ${added ? 'starred' : 'unstarred'}`;
   if (labelId === UNREAD_LABEL_ID) return `${count} email(s) already ${added ? 'unread' : 'read'}`;
+  if (labelId === 'INBOX' && !added) return `${count} email(s) already archived`;
   return `${count} email(s) already ${added ? 'had' : 'did not have'} this label`;
 }

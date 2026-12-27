@@ -197,6 +197,61 @@ describe('GmailApiService snippets', () => {
   });
 });
 
+describe('GmailApiService search', () => {
+  const originalFetch = global.fetch;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset().mockResolvedValue({ ok: true, json: async () => ({ resultSizeEstimate: 0 }) });
+    global.fetch = fetchMock as any;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  const requestedParams = () => new URL(fetchMock.mock.calls[0][0]).searchParams;
+
+  it('searches all mail with the query as typed, and continues from a page token', async () => {
+    const query = 'from:bob has:attachment "R&D + ops"';
+    await new GmailApiService().getEmailsByLabel('token', 'ALL', 20, 'page-2', query);
+    expect(requestedParams().get('q')).toBe(query);
+    expect(requestedParams().get('pageToken')).toBe('page-2');
+    expect(requestedParams().has('labelIds')).toBe(false);
+  });
+
+  it.each([
+    ['ALL', 'in:trash bob', 'true'],
+    ['TRASH', 'bob', 'true'],
+    ['TRASH', undefined, 'true'],
+    ['INBOX', undefined, null],
+    ['ALL', 'bob', null],
+  ])('includes Trash and Spam only when asked for (%s, %s)', async (labelId, query, expected) => {
+    await new GmailApiService().getEmailsByLabel('token', labelId, 20, undefined, query);
+    expect(requestedParams().get('includeSpamTrash')).toBe(expected);
+  });
+
+  it('sends no query when only listing a folder', async () => {
+    await new GmailApiService().getEmailsByLabel('token', 'INBOX');
+    expect(requestedParams().has('q')).toBe(false);
+    expect(requestedParams().get('labelIds')).toBe('INBOX');
+  });
+
+  it('changeLabels sends each email its own change', async () => {
+    const fetchWithBackoffMock = fetchWithBackoff as jest.Mock;
+    fetchWithBackoffMock.mockReset().mockResolvedValue({ ok: true, status: 200 });
+    const result = await new GmailApiService().changeLabels('token', [
+      { id: 'a', addLabelIds: ['X'], removeLabelIds: ['INBOX'] },
+      { id: 'b', addLabelIds: ['X'], removeLabelIds: [] },
+    ]);
+    expect(result.succeeded).toEqual(['a', 'b']);
+    expect(fetchWithBackoffMock.mock.calls.map(([url, init]) => [url.split('/messages/')[1], JSON.parse(init.body)])).toEqual([
+      ['a/modify', { addLabelIds: ['X'], removeLabelIds: ['INBOX'] }],
+      ['b/modify', { addLabelIds: ['X'], removeLabelIds: [] }],
+    ]);
+  });
+});
+
 describe('GmailApiService createLabel', () => {
   const originalFetch = global.fetch;
   const fetchMock = jest.fn();
