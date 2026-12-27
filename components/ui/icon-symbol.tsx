@@ -19,6 +19,7 @@ const MAPPING = {
   'chevron.left.forwardslash.chevron.right': 'code',
   'chevron.right': 'chevron-right',
   'folder': 'folder',
+  'plus': 'add',
   'chevron.down': 'keyboard-arrow-down',
   'chevron.forward': 'chevron-right',
   'chevron.left': 'chevron-left',

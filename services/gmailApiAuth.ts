@@ -1,3 +1,5 @@
+export const SESSION_EXPIRED_MESSAGE = 'Session expired. Please sign in again.';
+
 export class GmailApiError extends Error {
   status: number;
 
@@ -26,7 +28,7 @@ export const withAuthRetryFactory = (
         if (refreshed) {
           return await fn(refreshed);
         }
-        throw new Error('Session expired. Please sign in again.');
+        throw new Error(SESSION_EXPIRED_MESSAGE);
       }
       throw error;
     }

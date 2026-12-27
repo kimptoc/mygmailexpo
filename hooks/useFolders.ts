@@ -7,7 +7,7 @@ import { reportFailure } from '@/utils/report-failure';
 const RECENT_FOLDERS_KEY = '@recent_folders';
 
 export const useFolders = () => {
-  const { getLabels } = useGmailApi();
+  const { getLabels, createLabel } = useGmailApi();
   const [folders, setFolders] = useState<GmailLabel[]>([]);
   const [recentFolders, setRecentFolders] = useState<RecentFolder[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,6 +55,17 @@ export const useFolders = () => {
       reportFailure('Load labels', err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  /** Throws when Gmail refuses, for example because the name is taken. */
+  const createFolder = async (name: string): Promise<GmailLabel> => {
+    try {
+      return await createLabel(name);
+    } catch (err) {
+      console.error('Error creating label:', err);
+      reportFailure('Create label', err);
+      throw err;
     }
   };
 
@@ -113,6 +124,7 @@ export const useFolders = () => {
     loading,
     error,
     loadFolders,
+    createFolder,
     addToRecentFolders,
     removeFromRecentFolders,
     clearRecentFolders,

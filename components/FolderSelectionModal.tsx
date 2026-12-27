@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from 'react';
+import React, { useMemo, useState, useEffect, useRef } from 'react';
 import {
   View,
   FlatList,
@@ -9,6 +9,8 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  AccessibilityInfo,
+  Platform,
 } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -17,6 +19,7 @@ import { useFolders } from '@/hooks/useFolders';
 import { GmailLabel } from '@/types/folder';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { buildFolderListItems, FolderListItem } from '@/utils/folder-list';
+import { createLabelErrorMessage, getNewLabelName, isLabelNameTaken } from '@/utils/new-label';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 
 interface FolderSelectionModalProps {
@@ -27,6 +30,8 @@ interface FolderSelectionModalProps {
   title?: string;
   /** Limits which folders are listed. Pass a stable function. */
   folderFilter?: (folder: GmailLabel) => boolean;
+  /** Offers to create a label named after the search text, then selects it. */
+  canCreateLabel?: boolean;
 }
 
 const MIN_COLUMN_WIDTH = 240;
@@ -39,13 +44,24 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   currentFolderId,
   title = 'Select Folder',
   folderFilter,
+  canCreateLabel = false,
 }) => {
-  const { folders: allFolders, recentFolders, loading, error, loadFolders, addToRecentFolders } = useFolders();
+  const { folders: allFolders, recentFolders, loading, error, loadFolders, createFolder, addToRecentFolders } = useFolders();
   const folders = useMemo(
     () => (folderFilter ? allFolders.filter(folderFilter) : allFolders),
     [allFolders, folderFilter]
   );
   const [searchQuery, setSearchQuery] = useState('');
+  const [isCreating, setIsCreating] = useState(false);
+  const [createError, setCreateError] = useState<string | null>(null);
+  // Changes when the picker closes, so a label that arrives late doesn't move any emails.
+  const openCountRef = useRef(0);
+  // The open count of the request in progress. State alone would let a fast second tap through.
+  const creatingForRef = useRef<number | null>(null);
+  const newLabelName = useMemo(
+    () => (canCreateLabel ? getNewLabelName(searchQuery, allFolders) : null),
+    [canCreateLabel, searchQuery, allFolders]
+  );
   const filteredFolders = useMemo(() => {
     const query = searchQuery.toLowerCase();
     return query ? folders.filter(folder => folder.name.toLowerCase().includes(query)) : folders;
@@ -70,7 +86,12 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
       loadFolders();
     } else {
       setSearchQuery('');
+      setCreateError(null);
+      setIsCreating(false);
     }
+    return () => {
+      openCountRef.current += 1;
+    };
   }, [visible]);
 
   const listItems = useMemo(() => (
@@ -87,7 +108,43 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   const handleSelectFolder = (folder: GmailLabel) => {
     addToRecentFolders(folder);
     onSelectFolder(folder);
+    handleClose();
+  };
+
+  const handleClose = () => {
+    openCountRef.current += 1;
     onClose();
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    setCreateError(null);
+  };
+
+  const handleCreateLabel = async (name: string) => {
+    const openCount = openCountRef.current;
+    if (creatingForRef.current === openCount) return;
+    creatingForRef.current = openCount;
+    const isStillOpen = () => openCountRef.current === openCount;
+    setIsCreating(true);
+    setCreateError(null);
+    try {
+      const label = await createFolder(name);
+      if (isStillOpen()) handleSelectFolder(label);
+    } catch (err) {
+      if (!isStillOpen()) return;
+      const message = createLabelErrorMessage(err, name);
+      setCreateError(message);
+      // iOS has no live regions, so VoiceOver has to be told.
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
+      // The label was probably made elsewhere since the list loaded, so show it.
+      if (isLabelNameTaken(err)) loadFolders();
+    } finally {
+      if (isStillOpen()) {
+        creatingForRef.current = null;
+        setIsCreating(false);
+      }
+    }
   };
 
   const renderFolderItem = (folder: GmailLabel, iconName: 'clock' | 'folder') => {
@@ -102,6 +159,7 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
           { backgroundColor: isSelected ? selectionColor : backgroundColor },
         ]}
         onPress={() => handleSelectFolder(folder)}
+        disabled={isCreating}
       >
         <View style={styles.folderIcon}>
           <IconSymbol name={iconName} size={20} color={textColor} />
@@ -141,13 +199,13 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
       animationType="slide"
       transparent={true}
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
-      <Pressable style={styles.overlay} onPress={onClose}>
+      <Pressable style={styles.overlay} onPress={handleClose}>
         <Pressable style={[styles.modalContainer, { backgroundColor }]} onPress={() => {}}>
           <ThemedView style={[styles.header, { borderBottomColor: separatorColor }]}>
             <ThemedText type="title" style={styles.title}>{title}</ThemedText>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
               <IconSymbol name="xmark" size={24} color={textColor} />
             </TouchableOpacity>
           </ThemedView>
@@ -165,9 +223,46 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
               placeholder="Search folders..."
               placeholderTextColor={textColor + '80'}
               value={searchQuery}
-              onChangeText={setSearchQuery}
+              onChangeText={handleSearchChange}
+              editable={!isCreating}
             />
           </View>
+
+          {createError && (
+            <ThemedView
+              style={[styles.errorContainer, { backgroundColor: errorBackgroundColor }]}
+              accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
+            >
+              <ThemedText style={[styles.errorText, { color: errorColor }]} selectable>
+                {createError}
+              </ThemedText>
+            </ThemedView>
+          )}
+
+          {newLabelName && !loading && !error && (
+            <TouchableOpacity
+              style={[styles.newLabelButton, { borderColor: tintColor }]}
+              onPress={() => handleCreateLabel(newLabelName)}
+              disabled={isCreating}
+              accessibilityRole="button"
+              accessibilityLabel={
+                isCreating ? `Creating label ${newLabelName}` : `Create label ${newLabelName} and move`
+              }
+              accessibilityState={{ disabled: isCreating, busy: isCreating }}
+            >
+              <View style={styles.folderIcon}>
+                {isCreating ? (
+                  <ActivityIndicator size="small" color={tintColor} />
+                ) : (
+                  <IconSymbol name="plus" size={20} color={tintColor} />
+                )}
+              </View>
+              <ThemedText style={[styles.folderName, { color: tintColor }]} numberOfLines={2}>
+                {isCreating ? `Creating "${newLabelName}"...` : `New label "${newLabelName}"`}
+              </ThemedText>
+            </TouchableOpacity>
+          )}
 
           {error ? (
             <ThemedView style={[styles.errorContainer, { backgroundColor: errorBackgroundColor }]}>
@@ -285,6 +380,14 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     marginBottom: 4,
+  },
+  newLabelButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    padding: 12,
+    borderRadius: 8,
+    borderWidth: 1,
+    marginBottom: 12,
   },
   folderItemColumn: {
     marginBottom: 8,
