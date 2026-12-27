@@ -1,3 +1,4 @@
+import { getAttachments } from '@/utils/attachments';
 import { decodeHtmlEntities } from '@/utils/html-entities';
 import { useAuth } from '@/contexts/AuthContext';
 import { GmailLabel } from '@/types/folder';
@@ -209,6 +210,7 @@ export class GmailApiService {
         snippet: decodeHtmlEntities(data.snippet || ''),
         receivedDate: parseInt(data.internalDate),
         isUnread: data.labelIds?.includes('UNREAD') || false,
+        attachments: [],
       };
 
       const parts = this.flattenParts(data.payload);
@@ -232,6 +234,8 @@ export class GmailApiService {
           email.plainTextBody = body;
         }
       }
+
+      email.attachments = getAttachments(data.payload, email.htmlBody);
 
       return email;
     } catch (error) {
