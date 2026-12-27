@@ -42,7 +42,7 @@ These documentation files are specifically formatted for AI agents and should be
 ├── assets/                # Static assets (images, fonts)
 ├── scripts/               # Utility scripts (reset-project)
 ├── .eas/workflows/        # EAS Workflows (CI/CD automation)
-├── .github/workflows/     # GitHub Actions (tests, production website deploy, Android updates)
+├── .github/workflows/     # GitHub Actions (tests, production website deploy, Android updates, app builds started by hand)
 ├── app.json               # Expo configuration
 ├── eas.json               # EAS Build/Submit configuration
 └── package.json           # Dependencies and scripts
@@ -78,6 +78,8 @@ npm run build:android                               # Build an installable Andro
 npm run update:android                              # Send JavaScript changes to installed Android APKs (runs locally; merges to main send them automatically)
 npm run deploy                                      # Deploy iOS to production (workflow)
 ```
+
+The usual way to start an iOS or Android build is "Run workflow" on `.github/workflows/build-ios.yml` or `build-android.yml`. Builds are limited, so nothing may start them automatically, and agents don't start them unless asked.
 
 ## Development Guidelines
 

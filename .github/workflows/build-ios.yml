@@ -1,0 +1,33 @@
+name: Build iOS app for TestFlight
+
+# Starts an iOS build on Expo, which sends it to TestFlight when it finishes. This job doesn't
+# wait for that, and runs on GitHub so that starting a build needs no Expo workflow minutes.
+# Expo builds are limited, so this only starts by hand. Don't add a push, tag or release trigger.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A manual run can pick any branch, but only main may go to TestFlight.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The app config loads plugins from node_modules.
+      - run: npm ci
+
+      - name: Start the build
+        run: npx --yes eas-cli@28.5.0 build --platform ios --profile production --auto-submit --non-interactive --no-wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
