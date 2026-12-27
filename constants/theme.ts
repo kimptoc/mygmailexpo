@@ -8,6 +8,8 @@ import { Platform } from 'react-native';
 const tintColorLight = '#0a7ea4';
 const tintColorDark = '#ffffff';
 
+export const STAR_COLOR = '#F9AB00';
+
 export const Colors = {
   light: {
     text: '#11181C',

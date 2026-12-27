@@ -5,6 +5,8 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { LabelChip } from './LabelChip';
 import { GmailLabel } from '@/types/folder';
 import { useIsTintWhite } from '@/hooks/use-tint-contrast';
+import { STAR_COLOR } from '@/constants/theme';
+import { isChipLabel, isStarred } from '@/utils/add-label';
 
 import { IconSymbol } from './ui/icon-symbol';
 
@@ -55,21 +57,13 @@ export function EmailItem({
   ) % AVATAR_COLORS.length;
   const avatarColor = AVATAR_COLORS[colorIndex];
 
-  const displayLabels = email.labelIds
-    .filter(id => {
-      if (id === 'UNREAD' || id === 'INBOX' || id === currentFolderId) return false;
-      if (id.startsWith('CATEGORY_')) return false;
-      return true;
-    })
+  const chipLabelIds = email.labelIds.filter(id => id !== currentFolderId && isChipLabel(id));
+  const displayLabels = chipLabelIds
     .map(id => labels?.[id])
     .filter((label): label is GmailLabel => !!label)
     .slice(0, 3);
 
-  const remainingLabelsCount = email.labelIds.filter(id => {
-    if (id === 'UNREAD' || id === 'INBOX' || id === currentFolderId) return false;
-    if (id.startsWith('CATEGORY_')) return false;
-    return true;
-  }).length - displayLabels.length;
+  const remainingLabelsCount = chipLabelIds.length - displayLabels.length;
 
   return (
     <Pressable
@@ -117,6 +111,11 @@ export function EmailItem({
           >
             {senderName}
           </Text>
+          {isStarred(email) && (
+            <View style={styles.star} accessible accessibilityLabel="Starred">
+              <IconSymbol name="star.fill" size={16} color={STAR_COLOR} />
+            </View>
+          )}
           <Text style={[styles.date, { color: textColor + '99' }, email.isUnread && { color: tintColor, fontWeight: '600' }]}>
             {formattedDate}
           </Text>
@@ -201,6 +200,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     flex: 1,
     marginRight: 8,
+  },
+  star: {
+    marginRight: 4,
   },
   date: {
     fontSize: 12,
