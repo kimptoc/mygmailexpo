@@ -2,6 +2,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useIsTintWhite } from '@/hooks/use-tint-contrast';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { useRouter } from 'expo-router';
 import React from 'react';
 import {
@@ -14,13 +15,16 @@ import {
 
 export function LoginScreen() {
   const router = useRouter();
-  const { authState, signIn } = useAuth();
+  const { authState, isSessionChecked, signIn } = useAuth();
   const backgroundColor = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
   const tintColor = useThemeColor({}, 'tint');
   const errorColor = useThemeColor({}, 'error');
   const errorBackgroundColor = useThemeColor({}, 'errorBackground');
   const isTintWhite = useIsTintWhite();
+
+  // Signed-in users see this screen briefly while their session is restored; that doesn't count.
+  useMarkInteractive(isSessionChecked);
 
   // For the sign-in button text: if tint is white (dark mode), use background color for text
   // Otherwise use white text

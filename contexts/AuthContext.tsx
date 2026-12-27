@@ -9,6 +9,7 @@ import {
   statusCodes,
 } from '@react-native-google-signin/google-signin';
 import { GOOGLE_IOS_CLIENT_ID, GOOGLE_WEB_CLIENT_ID } from '@/constants/google';
+import { reportFailure } from '@/utils/report-failure';
 
 // Google OAuth client IDs (public, not secrets) come from a shared constant.
 const webClientId = GOOGLE_WEB_CLIENT_ID;
@@ -23,6 +24,8 @@ const SCOPES = [
 
 interface AuthContextType {
   authState: AuthState;
+  /** Whether the app has finished looking for an existing session at startup. */
+  isSessionChecked: boolean;
   signIn: () => Promise<void>;
   signOut: () => void;
   getAccessToken: () => string | null;
@@ -38,10 +41,12 @@ interface AuthProviderProps {
 // Native (iOS/Android) Auth Provider
 export function AuthProvider({ children }: AuthProviderProps) {
   const [authState, setAuthState] = useState<AuthState>({ status: 'unauthenticated' });
+  const [isSessionChecked, setIsSessionChecked] = useState(false);
 
   useEffect(() => {
     if (!iosClientId) {
       console.error('iosClientId is missing; skipping GoogleSignin.configure.');
+      setIsSessionChecked(true);
       return;
     }
 
@@ -69,6 +74,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     } catch {
       // No existing session
+    } finally {
+      setIsSessionChecked(true);
     }
   };
 
@@ -84,7 +91,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       } else {
         throw new Error('No access token received');
       }
-    } catch {
+    } catch (error) {
+      reportFailure('Get access token', error);
       setAuthState({
         status: 'error',
         message: 'Failed to get access token',
@@ -115,18 +123,21 @@ export function AuthProvider({ children }: AuthProviderProps) {
           case statusCodes.IN_PROGRESS:
             break;
           case statusCodes.PLAY_SERVICES_NOT_AVAILABLE:
+            reportFailure('Sign in', error);
             setAuthState({
               status: 'error',
               message: 'Google Play Services not available',
             });
             break;
           default:
+            reportFailure('Sign in', error);
             setAuthState({
               status: 'error',
               message: error.message || 'Sign in failed',
             });
         }
       } else {
+        reportFailure('Sign in', error);
         setAuthState({
           status: 'error',
           message: error instanceof Error ? error.message : 'Sign in failed',
@@ -168,6 +179,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     } catch (error) {
       console.error('Failed to refresh access token:', error);
+      reportFailure('Refresh access token', error);
     }
     return null;
   }, [authState]);
@@ -183,7 +195,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [refreshAccessToken]);
 
   return (
-    <AuthContext.Provider value={{ authState, signIn, signOut, getAccessToken, refreshAccessToken }}>
+    <AuthContext.Provider value={{ authState, isSessionChecked, signIn, signOut, getAccessToken, refreshAccessToken }}>
       {children}
     </AuthContext.Provider>
   );

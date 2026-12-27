@@ -13,6 +13,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useFolders } from '@/hooks/useFolders';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { GmailLabel } from '@/types/folder';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useAuth } from '@/contexts/AuthContext';
@@ -37,6 +38,8 @@ const FolderSelectionScreen = () => {
   const columnWidth = columnCount === 2
     ? (availableWidth - COLUMN_GAP) / 2
     : availableWidth;
+
+  useMarkInteractive(!loading);
 
   useEffect(() => {
     loadFolders();

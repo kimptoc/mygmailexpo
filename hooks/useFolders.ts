@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { GmailLabel, RecentFolder } from '@/types/folder';
 import { useGmailApi } from '@/services/gmailApi';
+import { reportFailure } from '@/utils/report-failure';
 
 const RECENT_FOLDERS_KEY = '@recent_folders';
 
@@ -51,6 +52,7 @@ export const useFolders = () => {
     } catch (err: any) {
       setError(err.message || 'Failed to load folders');
       console.error('Error loading folders:', err);
+      reportFailure('Load labels', err);
     } finally {
       setLoading(false);
     }

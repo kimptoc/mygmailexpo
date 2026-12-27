@@ -149,6 +149,15 @@ When working with EAS Workflows, **always refer to**:
 - **preview**: Internal distribution preview builds
 - **production**: Production builds with auto-increment
 
+## Expo Observe
+
+Startup and screen times and errors go to Expo's servers through `expo-observe`, configured in `app/_layout.tsx`. This app handles email, so:
+
+- Add any new route or query parameter that carries email data to `filteredParams` there.
+- Report a failure the app recovers from with `reportFailure(action, error)`, which sends only the action and a status code. Don't call `Observe.reportError` directly.
+- Keep subjects, addresses, label names and Gmail ids out of anything passed to `Observe`, including error messages.
+- Call `useMarkInteractive(isReady)` in every new screen that the app can open on.
+
 ## Troubleshooting
 
 ### Expo Go Errors & Development Builds
