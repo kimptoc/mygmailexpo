@@ -10,6 +10,7 @@ export type FailedAction =
   | 'Archive or remove label'
   | 'Move email'
   | 'Add label'
+  | 'Create label'
   | 'Change star'
   | 'Change unread'
   | 'Change label'

@@ -196,3 +196,45 @@ describe('GmailApiService snippets', () => {
     expect(email.attachments).toEqual([{ filename: 'photo.png', size: 2048 }]);
   });
 });
+
+describe('GmailApiService createLabel', () => {
+  const originalFetch = global.fetch;
+  const fetchMock = jest.fn();
+
+  beforeEach(() => {
+    fetchMock.mockReset();
+    global.fetch = fetchMock as any;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+  });
+
+  it('posts the name and returns the new label', async () => {
+    const color = { backgroundColor: '#16a766', textColor: '#ffffff' };
+    fetchMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'Label_9', name: 'Travel', type: 'user', color }),
+    });
+
+    const label = await new GmailApiService().createLabel('token', 'Travel');
+
+    expect(label).toEqual({ id: 'Label_9', name: 'Travel', type: 'user', ...color });
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toMatch(/\/users\/me\/labels$/);
+    expect(options.method).toBe('POST');
+    expect(options.headers).toEqual({ Authorization: 'Bearer token', 'Content-Type': 'application/json' });
+    expect(JSON.parse(options.body)).toEqual({ name: 'Travel' });
+  });
+
+  it.each([409, 503])('throws a GmailApiError without retrying on %s', async (status) => {
+    fetchMock.mockResolvedValue({ ok: false, status, json: async () => ({ error: { message: 'Refused' } }) });
+
+    const error = await new GmailApiService().createLabel('token', 'Travel').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GmailApiError);
+    expect(error).toMatchObject({ status, message: 'Refused' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
