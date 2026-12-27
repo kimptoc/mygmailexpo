@@ -305,7 +305,7 @@ const EmailDetailScreen = () => {
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
         onSelectFolder={isAddingLabel ? handleAddLabel : handleMoveToFolder}
-        currentFolderId={isAddingLabel ? undefined : email?.labelIds[0]}
+        currentFolderId={isAddingLabel ? undefined : (folderId || 'INBOX')}
         title={isAddingLabel ? 'Add Label' : undefined}
         folderFilter={isAddingLabel ? canAddLabel : undefined}
       />

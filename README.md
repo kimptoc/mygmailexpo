@@ -4,7 +4,7 @@
 
 Its a simple gmail client that lists my emails in my inbox
 Support google authentication and then show emails in the inbox.
-You can change folder (labels).  You can move one or emails to different labels, add a label without moving them, or remove the label.
+You can change folder (labels).  You can move one or more emails to different labels, add a label without moving them, or remove the label.
 It remembers most recently viewed and moved labels, putting them at the top of the list.
 
 

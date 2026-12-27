@@ -46,7 +46,10 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
     [allFolders, folderFilter]
   );
   const [searchQuery, setSearchQuery] = useState('');
-  const [filteredFolders, setFilteredFolders] = useState<GmailLabel[]>([]);
+  const filteredFolders = useMemo(() => {
+    const query = searchQuery.toLowerCase();
+    return query ? folders.filter(folder => folder.name.toLowerCase().includes(query)) : folders;
+  }, [folders, searchQuery]);
   const { width } = useWindowDimensions();
   const backgroundColor = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
@@ -65,22 +68,10 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   useEffect(() => {
     if (visible) {
       loadFolders();
+    } else {
+      setSearchQuery('');
     }
   }, [visible]);
-
-  useEffect(() => {
-    // Filter folders based on search query
-    let result = [...folders];
-    
-    if (searchQuery) {
-      const query = searchQuery.toLowerCase();
-      result = result.filter(folder => 
-        folder.name.toLowerCase().includes(query)
-      );
-    }
-    
-    setFilteredFolders(result);
-  }, [folders, searchQuery]);
 
   const listItems = useMemo(() => (
     buildFolderListItems({
@@ -201,6 +192,7 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
             <FlatList
               data={listItems}
               renderItem={renderListItem}
+              ListEmptyComponent={<ThemedText style={styles.emptyText}>No folders found</ThemedText>}
               keyExtractor={(item) =>
                 item.type === 'header'
                   ? `header-${item.id}`
@@ -314,6 +306,10 @@ const styles = StyleSheet.create({
     padding: 16,
     borderRadius: 8,
     marginBottom: 16,
+  },
+  emptyText: {
+    textAlign: 'center',
+    paddingVertical: 32,
   },
   errorText: {
     textAlign: 'center',

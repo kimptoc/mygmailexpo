@@ -32,7 +32,7 @@ import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useEmailSelection } from '@/hooks/useEmailSelection';
 import { getSelectionAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
-import { canAddLabel, getIdsWithoutLabel, withLabel } from '@/utils/add-label';
+import { canAddLabel, getIdsWithoutLabel, withLabel, withoutLabel } from '@/utils/add-label';
 
 import { EmailItemSkeleton } from '@/components/EmailItemSkeleton';
 
@@ -387,6 +387,12 @@ export function InboxScreen() {
             undo: async () => {
               const undoResult = await removeLabelFromEmails(newlyLabelledIds, targetLabelId);
               if (undoResult.failed.length > 0) {
+                // The list only reloads after a full undo, so show what did change.
+                const undoneIds = new Set(undoResult.succeeded);
+                setEmailState(prev => ({
+                  ...prev,
+                  emails: prev.emails.map(e => (undoneIds.has(e.id) ? withoutLabel(e, targetLabelId) : e)),
+                }));
                 throw new Error(`Failed to undo for ${undoResult.failed.length} email(s)`);
               }
             }
