@@ -1,4 +1,14 @@
-import { canAddLabel, getIdsWithoutLabel, withLabel, withoutLabel } from './add-label';
+import {
+  canAddLabel,
+  getIdsWithLabel,
+  getIdsWithoutLabel,
+  isChipLabel,
+  isStarred,
+  labelChangedMessage,
+  labelUnchangedMessage,
+  withLabel,
+  withoutLabel,
+} from './add-label';
 
 describe('canAddLabel', () => {
   it('allows user labels and system labels that leave the email in place', () => {
@@ -43,5 +53,57 @@ describe('withLabel and withoutLabel', () => {
 
   it('removes only the given label', () => {
     expect(withoutLabel({ labelIds: ['INBOX', 'Label_1'] }, 'Label_1').labelIds).toEqual(['INBOX']);
+  });
+});
+
+describe('getIdsWithLabel', () => {
+  it('keeps only the requested emails that have the label', () => {
+    const emails = [
+      { id: 'a', labelIds: ['STARRED'] },
+      { id: 'b', labelIds: [] },
+      { id: 'c', labelIds: ['STARRED'] },
+    ];
+    expect(getIdsWithLabel(emails, ['a', 'b'], 'STARRED')).toEqual(['a']);
+  });
+});
+
+describe('read state', () => {
+  it('follows the UNREAD label', () => {
+    const read = { labelIds: ['INBOX'], isUnread: false };
+    const unread = withLabel(read, 'UNREAD');
+    expect(unread).toEqual({ labelIds: ['INBOX', 'UNREAD'], isUnread: true });
+    expect(withoutLabel(unread, 'UNREAD')).toEqual(read);
+  });
+
+  it('is kept when another label changes', () => {
+    const unread = { labelIds: ['UNREAD'], isUnread: true };
+    expect(withLabel(unread, 'STARRED').isUnread).toBe(true);
+    expect(withoutLabel(unread, 'STARRED').isUnread).toBe(true);
+  });
+});
+
+describe('isStarred and isChipLabel', () => {
+  it('shows the star instead of a chip', () => {
+    expect(isStarred({ labelIds: ['STARRED'] })).toBe(true);
+    expect(isStarred({ labelIds: ['INBOX'] })).toBe(false);
+    expect(isChipLabel('STARRED')).toBe(false);
+  });
+
+  it('shows chips only for labels worth naming', () => {
+    expect(['UNREAD', 'INBOX', 'CATEGORY_UPDATES', 'IMPORTANT', 'Label_1'].filter(isChipLabel)).toEqual([
+      'IMPORTANT',
+      'Label_1',
+    ]);
+  });
+});
+
+describe('label messages', () => {
+  it('describes stars, read state and other labels', () => {
+    expect(labelChangedMessage('STARRED', true, 2)).toBe('2 email(s) starred');
+    expect(labelChangedMessage('STARRED', false, 2)).toBe('2 email(s) unstarred');
+    expect(labelChangedMessage('UNREAD', true, 1)).toBe('1 email(s) marked as unread');
+    expect(labelChangedMessage('Label_1', true, 1)).toBe('Label added to 1 email(s)');
+    expect(labelUnchangedMessage('UNREAD', true, 3)).toBe('3 email(s) already unread');
+    expect(labelUnchangedMessage('Label_1', true, 3)).toBe('3 email(s) already had this label');
   });
 });

@@ -24,7 +24,16 @@ import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 import { getSelectionAction } from '@/utils/folder-actions';
-import { canAddLabel, withLabel, withoutLabel } from '@/utils/add-label';
+import {
+  canAddLabel,
+  isChipLabel,
+  isStarred,
+  STARRED_LABEL_ID,
+  UNREAD_LABEL_ID,
+  withLabel,
+  withoutLabel,
+} from '@/utils/add-label';
+import { STAR_COLOR } from '@/constants/theme';
 import { GmailLabel } from '@/types/folder';
 import { splitTextOnUrls } from '@/utils/auto-link-urls';
 import { emailLoadErrorMessage } from '@/utils/email-load-error';
@@ -50,6 +59,7 @@ const EmailDetailScreen = () => {
   const [labelsMap, setLabelsMap] = useState<Record<string, any>>({});
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
+  const [isTogglingStar, setIsTogglingStar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFolderModal, setShowFolderModal] = useState(false);
   const [isAddingLabel, setIsAddingLabel] = useState(false);
@@ -213,6 +223,48 @@ const EmailDetailScreen = () => {
     }
   };
 
+  const handleMarkAsUnread = async () => {
+    setActionLoading(true);
+    try {
+      const result = await addLabelsToEmails([id], [UNREAD_LABEL_ID]);
+      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      showUndoToast(
+        '1 email marked as unread',
+        {
+          id: `mark-unread-${id}-${Date.now()}`,
+          label: 'Undo',
+          undo: async () => {
+            const undoResult = await removeLabelFromEmails([id], UNREAD_LABEL_ID);
+            if (undoResult.failed.length > 0) throw new Error(undoResult.failed[0].error);
+          }
+        }
+      );
+      router.back();
+    } catch (err: any) {
+      console.error('Error marking as unread:', err);
+      showToast(err.message || 'Failed to mark as unread', 'error');
+      setActionLoading(false);
+    }
+  };
+
+  const handleToggleStar = async () => {
+    if (!email) return;
+    const starred = isStarred(email);
+    setIsTogglingStar(true);
+    try {
+      const result = starred
+        ? await removeLabelFromEmails([id], STARRED_LABEL_ID)
+        : await addLabelsToEmails([id], [STARRED_LABEL_ID]);
+      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      setEmail(prev => prev && (starred ? withoutLabel : withLabel)(prev, STARRED_LABEL_ID));
+    } catch (err: any) {
+      console.error('Error changing star:', err);
+      showToast(err.message || `Failed to ${starred ? 'unstar' : 'star'} email`, 'error');
+    } finally {
+      setIsTogglingStar(false);
+    }
+  };
+
   const openFolderModal = (addingLabel: boolean) => {
     setIsAddingLabel(addingLabel);
     setShowFolderModal(true);
@@ -342,6 +394,14 @@ const EmailDetailScreen = () => {
                 </TouchableOpacity>
               )}
               <TouchableOpacity
+                onPress={handleMarkAsUnread}
+                style={[styles.actionButton, styles.actionHitSlop]}
+                accessibilityLabel="Mark as unread"
+                {...{ title: "Mark as unread" } as any}
+              >
+                <IconSymbol name="envelope.badge" size={isLargeScreen ? 28 : 22} color={textColor} />
+              </TouchableOpacity>
+              <TouchableOpacity
                 onPress={() => openFolderModal(true)}
                 style={[styles.actionButton, styles.actionHitSlop]}
                 accessibilityLabel="Add label"
@@ -387,12 +447,28 @@ const EmailDetailScreen = () => {
           }}
         >
           <View style={styles.emailHeader}>
-            <ThemedText type="title" style={styles.subject}>{email.subject}</ThemedText>
+            <View style={styles.subjectRow}>
+              <ThemedText type="title" style={styles.subject}>{email.subject}</ThemedText>
+              <TouchableOpacity
+                onPress={handleToggleStar}
+                disabled={isTogglingStar}
+                style={[styles.starButton, isTogglingStar && styles.starButtonBusy]}
+                accessibilityRole="button"
+                accessibilityLabel={isStarred(email) ? 'Unstar' : 'Star'}
+                {...{ title: isStarred(email) ? 'Unstar' : 'Star' } as any}
+              >
+                <IconSymbol
+                  name={isStarred(email) ? 'star.fill' : 'star'}
+                  size={isLargeScreen ? 28 : 24}
+                  color={isStarred(email) ? STAR_COLOR : textColor}
+                />
+              </TouchableOpacity>
+            </View>
             
             {/* Labels */}
             <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.labelsContainer}>
               {email.labelIds
-                .filter(id => !['UNREAD', 'INBOX'].includes(id) && !id.startsWith('CATEGORY_'))
+                .filter(isChipLabel)
                 .map(id => {
                   const label = labelsMap[id];
                   if (!label) return null;
@@ -552,7 +628,23 @@ const styles = StyleSheet.create({
   emailHeader: {
     padding: 16,
   },
+  subjectRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+  },
+  starButton: {
+    minWidth: 44,
+    minHeight: 44,
+    marginTop: -8,
+    marginRight: -8,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  starButtonBusy: {
+    opacity: 0.4,
+  },
   subject: {
+    flex: 1,
     fontSize: 22,
     marginBottom: 12,
     lineHeight: 28,

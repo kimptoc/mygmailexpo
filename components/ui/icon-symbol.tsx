@@ -40,6 +40,8 @@ const MAPPING = {
   'info.circle': 'info',
   'xmark.circle.fill': 'cancel',
   'tag': 'label',
+  'star': 'star-border',
+  'star.fill': 'star',
   'arrow.up.right.square': 'open-in-new',
 } as IconMapping;
 
