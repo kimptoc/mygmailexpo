@@ -25,6 +25,16 @@ export function useEmailSelection() {
     setIsSelectionMode(true);
   }, []);
 
+  /** Drops selected emails that are no longer in the list. */
+  const keepSelected = useCallback((listedIds: string[]) => {
+    if (selectedIds.size === 0) return;
+    const listed = new Set(listedIds);
+    const kept = Array.from(selectedIds).filter(id => listed.has(id));
+    if (kept.length === selectedIds.size) return;
+    setSelectedIds(new Set(kept));
+    setIsSelectionMode(kept.length > 0);
+  }, [selectedIds]);
+
   const clearSelection = useCallback(() => {
     setSelectedIds(new Set());
     setIsSelectionMode(false);
@@ -40,6 +50,7 @@ export function useEmailSelection() {
     isSelectionMode,
     toggleSelection,
     selectAll,
+    keepSelected,
     clearSelection,
     enterSelectionMode,
     selectionCount: selectedIds.size,

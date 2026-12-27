@@ -75,6 +75,7 @@ export function InboxScreen() {
     enterSelectionMode,
     selectionCount,
     selectAll,
+    keepSelected,
   } = useEmailSelection();
 
   const [emailState, setEmailState] = useState<EmailListState>({
@@ -104,6 +105,11 @@ export function InboxScreen() {
   const [filterLabel, setFilterLabel] = useState<GmailLabel | null>(null);
   const [showLabelFilterModal, setShowLabelFilterModal] = useState(false);
   const progressAnimation = useRef(new Animated.Value(0)).current;
+
+  // A reload can drop selected emails; acting on ones that aren't shown would be a surprise.
+  useEffect(() => {
+    keepSelected(emailState.emails.map(email => email.id));
+  }, [emailState.emails, keepSelected]);
 
   const userEmail = authState.status === 'authenticated' ? authState.userEmail : '';
   const visibleEmails = useMemo(
