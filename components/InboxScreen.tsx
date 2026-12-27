@@ -304,7 +304,11 @@ export function InboxScreen() {
   // Another list may have been opened while the emails were changing. If so, reload that one instead.
   const updateListedEmails = useCallback((loadId: number, update: (emails: Email[]) => Email[]) => {
     if (loadId === latestLoadRef.current) {
-      setEmailState(prev => ({ ...prev, emails: update(prev.emails) }));
+      // Drops a reload that began before the change, as it could bring the old list back.
+      latestLoadRef.current += 1;
+      setIsRefreshing(false);
+      setIsLoadingMore(false);
+      setEmailState(prev => ({ ...prev, isLoading: false, emails: update(prev.emails) }));
     } else {
       triggerRefresh();
     }

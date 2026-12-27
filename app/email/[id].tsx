@@ -486,7 +486,7 @@ const EmailDetailScreen = () => {
               <ThemedText type="title" style={styles.subject}>{email.subject}</ThemedText>
               <TouchableOpacity
                 onPress={handleToggleStar}
-                disabled={isTogglingStar}
+                disabled={isTogglingStar || actionLoading}
                 style={[styles.starButton, isTogglingStar && styles.starButtonBusy]}
                 accessibilityRole="button"
                 accessibilityLabel={isStarred(email) ? 'Unstar' : 'Star'}

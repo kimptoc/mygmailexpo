@@ -63,6 +63,7 @@ describe('searchCovers', () => {
     ['{in:inbox in:trash}', true, false],
     ['label:trash', true, false],
     ['in:anywhere bob', true, true],
+    ['in:anywhere -in:trash', false, true],
     ['bob', false, false],
     ['-in:trash bob', false, false],
     ['-(in:trash) bob', false, false],

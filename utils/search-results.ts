@@ -39,6 +39,7 @@ export function undoLabelChanges(changes: LabelChange[]): LabelChange[] {
 
 /** Gmail leaves Trash and Spam out of a search unless it asks for them, as in:trash does and -in:trash doesn't. */
 export function searchCovers(searchQuery: string, folderId: 'TRASH' | 'SPAM'): boolean {
+  if (new RegExp(`-(?:in|label):"?${folderId}\\b`, 'i').test(searchQuery)) return false;
   const withoutExcludedGroups = searchQuery.replace(/-(\([^)]*\)|\{[^}]*\})/g, ' ');
   const folders = withoutExcludedGroups.matchAll(/(?:^|[\s({])(?:in|label):"?(trash|spam|anywhere)\b/gi);
   return [...folders].some(([, name]) => ['ANYWHERE', folderId].includes(name.toUpperCase()));
