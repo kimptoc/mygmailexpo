@@ -11,7 +11,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: deploy-website-production
+  # Per ref, so a skipped run from another branch cannot replace a queued main deploy.
+  group: deploy-website-production-${{ github.ref }}
 
 jobs:
   deploy:
