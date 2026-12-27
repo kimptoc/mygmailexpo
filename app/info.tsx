@@ -5,6 +5,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import buildInfo from '@/constants/build-info.json';
 import { formatAppVersion, formatBundleDate } from '@/utils/version-info';
 
@@ -12,6 +13,8 @@ export default function InfoScreen() {
   const backgroundColor = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
   const separatorColor = useThemeColor({}, 'separator');
+
+  useMarkInteractive(true);
 
   const appVersion = formatAppVersion(
     Application.nativeApplicationVersion,

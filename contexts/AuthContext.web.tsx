@@ -29,6 +29,7 @@ const SCOPES = [
 
 interface AuthContextType {
   authState: AuthState;
+  isSessionChecked: boolean;
   signIn: () => Promise<void>;
   signOut: () => void;
   getAccessToken: () => string | null;
@@ -361,7 +362,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [authState.status, refreshAccessToken]);
 
   return (
-    <AuthContext.Provider value={{ authState, signIn, signOut, getAccessToken, refreshAccessToken }}>
+    // Only startup metrics use isSessionChecked, and the website doesn't record any.
+    <AuthContext.Provider value={{ authState, isSessionChecked: true, signIn, signOut, getAccessToken, refreshAccessToken }}>
       {children}
     </AuthContext.Provider>
   );

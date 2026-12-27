@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useCurrentDay } from '@/hooks/useCurrentDay';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { useGmailApi } from '@/services/gmailApi';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailItem } from '@/components/EmailItem';
@@ -35,6 +36,8 @@ const FolderScreen = () => {
   const { tintColor, actionButtonBackground, actionButtonText } = useActionButtonColors();
 
   const errorColor = useThemeColor({}, 'error');
+
+  useMarkInteractive(!loading);
 
   useEffect(() => {
     if (id) {

@@ -16,6 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { useGmailApi } from '@/services/gmailApi';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailDetail, getFromName } from '@/types/gmail';
@@ -80,6 +81,8 @@ const EmailDetailScreen = () => {
   const { tintColor, actionButtonBackground, actionButtonText } = useActionButtonColors();
   const colorScheme = useColorScheme() ?? 'light';
   const isDark = colorScheme === 'dark';
+
+  useMarkInteractive(!loading);
 
   useEffect(() => {
     if (id) {

@@ -1,3 +1,4 @@
+import { Observe, ObserveRoot } from 'expo-observe';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { ActivityIndicator, StyleSheet, View, Text } from 'react-native';
@@ -6,10 +7,22 @@ import { useFonts } from 'expo-font';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import React, { useEffect } from 'react';
 
+import { AppErrorScreen } from '@/components/AppErrorScreen';
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { startStatusBarSync } from '@/utils/status-bar-sync';
+
+// Every call replaces the whole configuration, so keep all options in this one.
+Observe.configure({
+  integrations: {
+    'expo-router': {
+      // These hold email subjects, label names and Gmail ids, which must not leave the device.
+      // Add any new route or query parameter that carries email data.
+      filteredParams: ['subject', 'name', 'id', 'folderId'],
+    },
+  },
+});
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -64,7 +77,7 @@ function AppContent() {
   );
 }
 
-export default function RootLayout() {
+function RootLayout() {
   console.log('RootLayout rendering...');
   const colorScheme = useColorScheme();
 
@@ -79,6 +92,14 @@ export default function RootLayout() {
         </ThemeProvider>
       </ToastProvider>
     </AuthProvider>
+  );
+}
+
+export default function ObservedRootLayout() {
+  return (
+    <ObserveRoot errorBoundaryFallback={({ resetError }) => <AppErrorScreen onRetry={resetError} />}>
+      <RootLayout />
+    </ObserveRoot>
   );
 }
 

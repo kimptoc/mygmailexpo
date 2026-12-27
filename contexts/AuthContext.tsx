@@ -23,6 +23,8 @@ const SCOPES = [
 
 interface AuthContextType {
   authState: AuthState;
+  /** Whether the app has finished looking for an existing session at startup. */
+  isSessionChecked: boolean;
   signIn: () => Promise<void>;
   signOut: () => void;
   getAccessToken: () => string | null;
@@ -38,10 +40,12 @@ interface AuthProviderProps {
 // Native (iOS/Android) Auth Provider
 export function AuthProvider({ children }: AuthProviderProps) {
   const [authState, setAuthState] = useState<AuthState>({ status: 'unauthenticated' });
+  const [isSessionChecked, setIsSessionChecked] = useState(false);
 
   useEffect(() => {
     if (!iosClientId) {
       console.error('iosClientId is missing; skipping GoogleSignin.configure.');
+      setIsSessionChecked(true);
       return;
     }
 
@@ -69,6 +73,8 @@ export function AuthProvider({ children }: AuthProviderProps) {
       }
     } catch {
       // No existing session
+    } finally {
+      setIsSessionChecked(true);
     }
   };
 
@@ -183,7 +189,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
   }, [refreshAccessToken]);
 
   return (
-    <AuthContext.Provider value={{ authState, signIn, signOut, getAccessToken, refreshAccessToken }}>
+    <AuthContext.Provider value={{ authState, isSessionChecked, signIn, signOut, getAccessToken, refreshAccessToken }}>
       {children}
     </AuthContext.Provider>
   );

@@ -30,6 +30,7 @@ import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 
 import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useEmailSelection } from '@/hooks/useEmailSelection';
+import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { getSelectionAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
 import {
@@ -105,6 +106,8 @@ export function InboxScreen() {
   const [filterLabel, setFilterLabel] = useState<GmailLabel | null>(null);
   const [showLabelFilterModal, setShowLabelFilterModal] = useState(false);
   const progressAnimation = useRef(new Animated.Value(0)).current;
+
+  useMarkInteractive(!emailState.isLoading);
 
   // A reload can drop selected emails; acting on ones that aren't shown would be a surprise.
   useEffect(() => {
