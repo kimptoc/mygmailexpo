@@ -1,0 +1,38 @@
+name: Deploy website to production
+
+# Runs on GitHub instead of EAS Workflows, whose free plan has limited minutes.
+# The site itself is still hosted on EAS Hosting.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-website-production
+
+jobs:
+  deploy:
+    # A manual run can pick any branch, but only main may replace the live site.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run build:web
+
+      - name: Deploy to EAS Hosting
+        run: npx --yes eas-cli@28.5.0 deploy --prod --environment production --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
