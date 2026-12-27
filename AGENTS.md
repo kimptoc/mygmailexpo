@@ -42,6 +42,7 @@ These documentation files are specifically formatted for AI agents and should be
 ├── assets/                # Static assets (images, fonts)
 ├── scripts/               # Utility scripts (reset-project)
 ├── .eas/workflows/        # EAS Workflows (CI/CD automation)
+├── .github/workflows/     # GitHub Actions (tests, production website deploy)
 ├── app.json               # Expo configuration
 ├── eas.json               # EAS Build/Submit configuration
 └── package.json           # Dependencies and scripts
