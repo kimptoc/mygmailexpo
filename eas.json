@@ -8,10 +8,10 @@
       "developmentClient": true,
       "distribution": "internal",
       "android": {
-        "image": "latest"
+        "image": "sdk-58"
       },
       "ios": {
-        "image": "sdk-54"
+        "image": "sdk-58"
       }
     },
     "development-simulator": {
@@ -25,20 +25,20 @@
       "channel": "main",
       "android": {
         "autoIncrement": true,
-        "image": "latest"
+        "image": "sdk-58"
       },
       "ios": {
-        "image": "sdk-54"
+        "image": "sdk-58"
       }
     },
     "production": {
       "channel": "production",
       "autoIncrement": true,
       "android": {
-        "image": "latest"
+        "image": "sdk-58"
       },
       "ios": {
-        "image": "sdk-54"
+        "image": "sdk-58"
       }
     }
   },

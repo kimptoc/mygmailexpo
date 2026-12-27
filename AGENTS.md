@@ -81,6 +81,8 @@ npm run deploy                                      # Deploy iOS to production (
 
 The usual way to start an iOS or Android build is "Run workflow" on `.github/workflows/build-ios.yml` or `build-android.yml`. Builds are limited, so nothing may start them automatically, and agents don't start them unless asked.
 
+Over-the-air updates only reach apps with the same `version` in `app.json` (the `appVersion` runtime policy). When a change touches native code (an Expo SDK upgrade, or adding or upgrading a native package), raise `version` in the same pull request. Otherwise the merge sends JavaScript to installed apps that can't run it. Those apps then get no updates until a new build is installed.
+
 ## Development Guidelines
 
 ### Code Style & Standards
