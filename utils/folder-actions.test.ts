@@ -1,4 +1,4 @@
-import { getSelectionAction } from './folder-actions';
+import { ALL_MAIL_ID, getEmailsAction, getSelectionAction } from './folder-actions';
 
 describe('getSelectionAction', () => {
   it('returns "archive" for INBOX', () => {
@@ -22,5 +22,21 @@ describe('getSelectionAction', () => {
     expect(getSelectionAction('CATEGORY_UPDATES')).toBe('none');
     expect(getSelectionAction('CATEGORY_FORUMS')).toBe('none');
     expect(getSelectionAction('CATEGORY_PERSONAL')).toBe('none');
+  });
+});
+
+describe('getEmailsAction', () => {
+  const inInbox = { labelIds: ['INBOX', 'Label_1'] };
+  const archived = { labelIds: ['Label_1'] };
+
+  it('follows the folder when there is one', () => {
+    expect(getEmailsAction('INBOX', [archived])).toBe('archive');
+    expect(getEmailsAction('Label_1', [inInbox])).toBe('remove-label');
+  });
+
+  it('offers Archive in all mail only when an email is in the inbox', () => {
+    expect(getEmailsAction(ALL_MAIL_ID, [archived, inInbox])).toBe('archive');
+    expect(getEmailsAction(ALL_MAIL_ID, [archived])).toBe('none');
+    expect(getEmailsAction(ALL_MAIL_ID, [])).toBe('none');
   });
 });

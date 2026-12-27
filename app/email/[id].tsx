@@ -27,7 +27,7 @@ import FolderSelectionModal from '@/components/FolderSelectionModal';
 import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
-import { getSelectionAction } from '@/utils/folder-actions';
+import { ALL_MAIL_ID, getEmailsAction } from '@/utils/folder-actions';
 import {
   canAddLabel,
   isChipLabel,
@@ -44,6 +44,7 @@ import { emailLoadErrorMessage } from '@/utils/email-load-error';
 import { getEmailWebViewInjectedJavaScript } from '@/utils/email-webview-script';
 import { buildEmailHtml } from '@/utils/email-html';
 import { reportFailure } from '@/utils/report-failure';
+import { getMoveChanges, undoLabelChanges } from '@/utils/search-results';
 import { getGmailMessageUrl } from '@/utils/gmail-web-links';
 
 const EmailDetailScreen = () => {
@@ -58,7 +59,8 @@ const EmailDetailScreen = () => {
     getLabels, 
     moveEmailsToLabel,
     removeLabelFromEmails,
-    addLabelsToEmails
+    addLabelsToEmails,
+    changeLabels
   } = useGmailApi();
   const [email, setEmail] = useState<EmailDetail | null>(null);
   const [labelsMap, setLabelsMap] = useState<Record<string, any>>({});
@@ -151,7 +153,8 @@ const EmailDetailScreen = () => {
 
   const handleArchiveOrRemove = async () => {
     setActionLoading(true);
-    const sourceFolderId = folderId ?? 'INBOX';
+    // From search results the only removal on offer is Archive.
+    const sourceFolderId = !folderId || folderId === ALL_MAIL_ID ? 'INBOX' : folderId;
     const isArchive = sourceFolderId === 'INBOX';
     try {
       throwIfAnyFailed(await removeLabelFromEmails([id], sourceFolderId));
@@ -175,18 +178,28 @@ const EmailDetailScreen = () => {
   };
 
   const handleMoveToFolder = async (folder: any) => {
-    setActionLoading(true);
     const currentLabelId = folderId || 'INBOX';
     const targetLabelId = folder.id;
+    // Opened from search results, the email can be in any folder.
+    const searchChanges = email && folderId === ALL_MAIL_ID ? getMoveChanges([email], targetLabelId) : null;
+    if (searchChanges?.length === 0) {
+      showToast(`Email is already in ${folder.name}`);
+      return;
+    }
+    setActionLoading(true);
     try {
-      throwIfAnyFailed(await moveEmailsToLabel([id], targetLabelId, currentLabelId));
+      throwIfAnyFailed(searchChanges
+        ? await changeLabels(searchChanges)
+        : await moveEmailsToLabel([id], targetLabelId, currentLabelId));
       showUndoToast(
         '1 email moved',
         {
           id: `move-email-${id}-${Date.now()}`,
           label: 'Undo',
           undo: async () => {
-            throwIfAnyFailed(await moveEmailsToLabel([id], currentLabelId, targetLabelId));
+            throwIfAnyFailed(searchChanges
+              ? await changeLabels(undoLabelChanges(searchChanges))
+              : await moveEmailsToLabel([id], currentLabelId, targetLabelId));
           }
         }
       );
@@ -284,8 +297,8 @@ const EmailDetailScreen = () => {
   };
 
   const selectionAction = useMemo(
-    () => getSelectionAction(folderId ?? 'INBOX'),
-    [folderId]
+    () => getEmailsAction(folderId ?? 'INBOX', email ? [email] : []),
+    [folderId, email]
   );
 
   const handleOpenInGmail = () => {
@@ -296,6 +309,7 @@ const EmailDetailScreen = () => {
   const folderName = useMemo(() => {
     if (!folderId) return '';
     if (folderId === 'INBOX') return 'Inbox';
+    if (folderId === ALL_MAIL_ID) return 'Search results';
     return labelsMap[folderId]?.name || ''; // Don't show ID if name not found yet, just empty
   }, [folderId, labelsMap]);
 

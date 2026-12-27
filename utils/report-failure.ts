@@ -4,6 +4,7 @@ import { Observe } from 'expo-observe';
 export type FailedAction =
   | 'Load emails'
   | 'Load more emails'
+  | 'Search emails'
   | 'Load folder'
   | 'Load email'
   | 'Load labels'
