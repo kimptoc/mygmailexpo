@@ -40,6 +40,7 @@ const MAPPING = {
   'info.circle': 'info',
   'xmark.circle.fill': 'cancel',
   'tag': 'label',
+  'paperclip': 'attach-file',
   'star': 'star-border',
   'star.fill': 'star',
   'arrow.up.right.square': 'open-in-new',

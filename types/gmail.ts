@@ -17,6 +17,12 @@ export interface EmailDetail extends Email {
   bcc?: string;
   htmlBody?: string;
   plainTextBody?: string;
+  attachments: EmailAttachment[];
+}
+
+export interface EmailAttachment {
+  filename: string;
+  size?: number; // bytes
 }
 
 export interface GmailLabel {
@@ -66,7 +72,7 @@ export interface GmailHeader {
 }
 
 export interface GmailMessageBody {
-  size: number;
+  size?: number;
   data?: string;
 }
 

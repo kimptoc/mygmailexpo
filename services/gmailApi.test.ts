@@ -180,4 +180,19 @@ describe('GmailApiService snippets', () => {
     expect(email.snippet).toBe("He's with Chris & Sandra");
     expect(matchesEmailSearch(email, "he's")).toBe(true);
   });
+
+  it('getEmailDetail lists attachments but not pictures embedded in the body', async () => {
+    const image = (filename: string, id: string) => ({
+      mimeType: 'image/png',
+      filename,
+      headers: [{ name: 'Content-ID', value: `<${id}>` }],
+      body: { size: 2048, attachmentId: id },
+    });
+    const html = { mimeType: 'text/html', filename: '', body: { data: base64UrlEncode('<img src="cid:logo">') } };
+    const payload = { headers: [], parts: [html, image('logo.png', 'logo'), image('photo.png', 'photo')] };
+    (global.fetch as jest.Mock).mockResolvedValue({ ok: true, json: async () => ({ ...message, payload }) });
+
+    const email = await new GmailApiService().getEmailDetail('token', 'm1');
+    expect(email.attachments).toEqual([{ filename: 'photo.png', size: 2048 }]);
+  });
 });
