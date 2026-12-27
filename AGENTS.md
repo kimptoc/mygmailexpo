@@ -42,7 +42,7 @@ These documentation files are specifically formatted for AI agents and should be
 ├── assets/                # Static assets (images, fonts)
 ├── scripts/               # Utility scripts (reset-project)
 ├── .eas/workflows/        # EAS Workflows (CI/CD automation)
-├── .github/workflows/     # GitHub Actions (tests, production website deploy)
+├── .github/workflows/     # GitHub Actions (tests, production website deploy, Android updates)
 ├── app.json               # Expo configuration
 ├── eas.json               # EAS Build/Submit configuration
 └── package.json           # Dependencies and scripts
@@ -75,7 +75,7 @@ npm run draft        # Publish preview update and website (workflow, only starts
 ```bash
 npx eas-cli@latest build --platform ios -s          # Use EAS to build for iOS platform and submit to App Store
 npm run build:android                               # Build an installable Android APK (workflow); Android is not published on Google Play
-npm run update:android                              # Send JavaScript changes to installed Android APKs (runs locally)
+npm run update:android                              # Send JavaScript changes to installed Android APKs (runs locally; merges to main send them automatically)
 npm run deploy                                      # Deploy iOS to production (workflow)
 ```
 
