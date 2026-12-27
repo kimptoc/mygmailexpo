@@ -19,6 +19,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useGmailApi } from '@/services/gmailApi';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailDetail, getFromName } from '@/types/gmail';
+import { AttachmentList } from '@/components/AttachmentList';
 import { LabelChip } from '@/components/LabelChip';
 import FolderSelectionModal from '@/components/FolderSelectionModal';
 import { useToast } from '@/contexts/ToastContext';
@@ -500,6 +501,7 @@ const EmailDetailScreen = () => {
                 {email.cc && <ThemedText style={styles.toText}>cc {email.cc}</ThemedText>}
               </View>
             </View>
+            <AttachmentList attachments={email.attachments} />
           </View>
           
           <View style={[styles.divider, { backgroundColor: separatorColor }]} />
