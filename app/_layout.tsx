@@ -5,11 +5,12 @@ import { ActivityIndicator, StyleSheet, View, Text } from 'react-native';
 import 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import React from 'react';
+import React, { useEffect } from 'react';
 
 import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
+import { startStatusBarSync } from '@/utils/status-bar-sync';
 
 export const unstable_settings = {
   anchor: '(tabs)',
@@ -67,6 +68,8 @@ function AppContent() {
 export default function RootLayout() {
   console.log('RootLayout rendering...');
   const colorScheme = useColorScheme();
+
+  useEffect(() => startStatusBarSync(), []);
 
   return (
     <AuthProvider>
