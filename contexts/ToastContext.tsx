@@ -149,6 +149,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               })
               .catch((err) => {
                 reportFailure('Undo', err);
+                // Some emails may have been changed back before it failed, so show what Gmail has now.
+                triggerRefresh();
                 setToast({ message: err.message || 'Failed to undo', type: 'error', visible: true, undoAction: undefined });
                 undoCallbackTimeoutRef.current = setTimeout(() => {
                   hideToast();

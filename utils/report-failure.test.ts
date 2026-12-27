@@ -22,11 +22,24 @@ describe('reportFailure', () => {
   });
 
   it('sends the Google sign-in code', () => {
-    expect(reported({ code: 'SIGN_IN_FAILED', message: 'x' }).message).toBe('Send email failed (SIGN_IN_FAILED)');
+    expect(reported({ code: 'SIGN_IN_ERROR' }).message).toBe('Send email failed (SIGN_IN_ERROR)');
+    expect(reported({ code: '12500' }).message).toBe('Send email failed (12500)');
+    expect(reported({ code: '-5' }).message).toBe('Send email failed (-5)');
+    expect(reported({ status: '', code: '10' }).message).toBe('Send email failed (10)');
   });
 
   it('sends only the action when there is no usable status', () => {
-    for (const error of [new Error('friend@example.com'), 'friend@example.com', null, { code: 'friend@example.com' }]) {
+    const unusable = [
+      new Error('friend@example.com'),
+      'friend@example.com',
+      null,
+      { code: 'Receipts2025' },
+      { code: '18c2f0a9b7d6e541' },
+      { status: 'Work' },
+      { status: NaN },
+      { status: -1 },
+    ];
+    for (const error of unusable) {
       expect(reported(error).message).toBe('Send email failed');
     }
   });
