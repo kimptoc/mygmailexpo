@@ -35,7 +35,7 @@ interface ListResponse {
 
 export interface BatchResult {
   succeeded: string[];
-  failed: { id: string, error: string }[];
+  failed: { id: string, error: string, status: number }[];
 }
 
 export interface BatchProgress {
@@ -337,7 +337,7 @@ export class GmailApiService {
     onProgress?: (progress: BatchProgress) => void
   ): Promise<BatchResult> {
     const succeeded: string[] = [];
-    const failed: { id: string; error: string }[] = [];
+    const failed: { id: string; error: string; status: number }[] = [];
     const workers: Promise<void>[] = [];
     const total = emailIds.length;
     let processed = 0;
@@ -365,7 +365,7 @@ export class GmailApiService {
               }
               const errorData = await response.json().catch(() => ({}));
               const errorMessage = errorData.error?.message || `Failed with status ${response.status}`;
-              failed.push({ id, error: errorMessage });
+              failed.push({ id, error: errorMessage, status: response.status });
             } else {
               succeeded.push(id);
             }

@@ -141,7 +141,7 @@ describe('GmailApiService batch progress', () => {
     );
 
     expect(result.succeeded).toHaveLength(2);
-    expect(result.failed).toEqual([{ id: 'email-2', error: 'Bad request' }]);
+    expect(result.failed).toEqual([{ id: 'email-2', error: 'Bad request', status: 400 }]);
     expect(progressEvents).toHaveLength(3);
     expect(progressEvents.every((event) => event.total === 3)).toBe(true);
     expect(progressEvents.map((event) => event.processed)).toEqual([1, 2, 3]);

@@ -20,6 +20,7 @@ import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailItem } from '@/components/EmailItem';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
+import { reportFailure } from '@/utils/report-failure';
 import { getGmailFolderUrl } from '@/utils/gmail-web-links';
 
 const FolderScreen = () => {
@@ -56,6 +57,7 @@ const FolderScreen = () => {
       setEmails(result.emails);
     } catch (err: any) {
       console.error('Error loading emails:', err);
+      reportFailure('Load folder', err);
       setError(err.message || 'Failed to load emails');
       Alert.alert('Error', err.message || 'Failed to load emails');
     } finally {

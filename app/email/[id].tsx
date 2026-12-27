@@ -18,6 +18,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { useGmailApi } from '@/services/gmailApi';
+import { throwIfAnyFailed } from '@/services/gmailApiAuth';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { EmailDetail, getFromName } from '@/types/gmail';
 import { LabelChip } from '@/components/LabelChip';
@@ -41,6 +42,7 @@ import { splitTextOnUrls } from '@/utils/auto-link-urls';
 import { emailLoadErrorMessage } from '@/utils/email-load-error';
 import { getEmailWebViewInjectedJavaScript } from '@/utils/email-webview-script';
 import { buildEmailHtml } from '@/utils/email-html';
+import { reportFailure } from '@/utils/report-failure';
 import { getGmailMessageUrl } from '@/utils/gmail-web-links';
 
 const EmailDetailScreen = () => {
@@ -139,6 +141,7 @@ const EmailDetailScreen = () => {
       }
     } catch (err: unknown) {
       console.error('Error loading email:', err);
+      reportFailure('Load email', err);
       setError(emailLoadErrorMessage(err));
     } finally {
       setLoading(false);
@@ -150,20 +153,21 @@ const EmailDetailScreen = () => {
     const sourceFolderId = folderId ?? 'INBOX';
     const isArchive = sourceFolderId === 'INBOX';
     try {
-      await removeLabelFromEmails([id], sourceFolderId);
+      throwIfAnyFailed(await removeLabelFromEmails([id], sourceFolderId));
       showUndoToast(
         isArchive ? '1 email archived' : '1 email removed',
         {
           id: `remove-label-${id}-${Date.now()}`,
           label: 'Undo',
           undo: async () => {
-            await addLabelsToEmails([id], [sourceFolderId]);
+            throwIfAnyFailed(await addLabelsToEmails([id], [sourceFolderId]));
           }
         }
       );
       router.back();
     } catch (err: any) {
       console.error('Error removing label:', err);
+      reportFailure('Archive or remove label', err);
       showToast(err.message || (isArchive ? 'Failed to archive email' : 'Failed to remove label'), 'error');
       setActionLoading(false);
     }
@@ -174,14 +178,14 @@ const EmailDetailScreen = () => {
     const currentLabelId = folderId || 'INBOX';
     const targetLabelId = folder.id;
     try {
-      await moveEmailsToLabel([id], targetLabelId, currentLabelId);
+      throwIfAnyFailed(await moveEmailsToLabel([id], targetLabelId, currentLabelId));
       showUndoToast(
         '1 email moved',
         {
           id: `move-email-${id}-${Date.now()}`,
           label: 'Undo',
           undo: async () => {
-            await moveEmailsToLabel([id], currentLabelId, targetLabelId);
+            throwIfAnyFailed(await moveEmailsToLabel([id], currentLabelId, targetLabelId));
           }
         }
       );
@@ -189,6 +193,7 @@ const EmailDetailScreen = () => {
       router.back();
     } catch (err: any) {
       console.error('Error moving:', err);
+      reportFailure('Move email', err);
       showToast(err.message || 'Failed to move email', 'error');
       setActionLoading(false);
     }
@@ -200,7 +205,7 @@ const EmailDetailScreen = () => {
     setActionLoading(true);
     try {
       const result = await addLabelsToEmails([id], [label.id]);
-      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      throwIfAnyFailed(result);
       setLabelsMap(prev => ({ ...prev, [label.id]: label }));
       setEmail(prev => prev && withLabel(prev, label.id));
       if (alreadyLabelled) {
@@ -213,7 +218,7 @@ const EmailDetailScreen = () => {
             label: 'Undo',
             undo: async () => {
               const undoResult = await removeLabelFromEmails([id], label.id);
-              if (undoResult.failed.length > 0) throw new Error(undoResult.failed[0].error);
+              throwIfAnyFailed(undoResult);
               setEmail(prev => prev && withoutLabel(prev, label.id));
             }
           }
@@ -221,6 +226,7 @@ const EmailDetailScreen = () => {
       }
     } catch (err: any) {
       console.error('Error adding label:', err);
+      reportFailure('Add label', err);
       showToast(err.message || 'Failed to add label', 'error');
     } finally {
       setActionLoading(false);
@@ -231,7 +237,7 @@ const EmailDetailScreen = () => {
     setActionLoading(true);
     try {
       const result = await addLabelsToEmails([id], [UNREAD_LABEL_ID]);
-      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      throwIfAnyFailed(result);
       showUndoToast(
         '1 email marked as unread',
         {
@@ -239,13 +245,14 @@ const EmailDetailScreen = () => {
           label: 'Undo',
           undo: async () => {
             const undoResult = await removeLabelFromEmails([id], UNREAD_LABEL_ID);
-            if (undoResult.failed.length > 0) throw new Error(undoResult.failed[0].error);
+            throwIfAnyFailed(undoResult);
           }
         }
       );
       router.back();
     } catch (err: any) {
       console.error('Error marking as unread:', err);
+      reportFailure('Change unread', err);
       showToast(err.message || 'Failed to mark as unread', 'error');
       setActionLoading(false);
     }
@@ -259,10 +266,11 @@ const EmailDetailScreen = () => {
       const result = starred
         ? await removeLabelFromEmails([id], STARRED_LABEL_ID)
         : await addLabelsToEmails([id], [STARRED_LABEL_ID]);
-      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      throwIfAnyFailed(result);
       setEmail(prev => prev && (starred ? withoutLabel : withLabel)(prev, STARRED_LABEL_ID));
     } catch (err: any) {
       console.error('Error changing star:', err);
+      reportFailure('Change star', err);
       showToast(err.message || `Failed to ${starred ? 'unstar' : 'star'} email`, 'error');
     } finally {
       setIsTogglingStar(false);

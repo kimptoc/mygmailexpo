@@ -19,6 +19,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useToast } from '@/contexts/ToastContext';
 import { useGmailApi, BatchProgress } from '@/services/gmailApi';
+import { throwIfAnyFailed } from '@/services/gmailApiAuth';
 import { GmailLabel } from '@/types/folder';
 import { Email, EmailListState } from '@/types/gmail';
 import { EmailItem } from '@/components/EmailItem';
@@ -33,6 +34,7 @@ import { useEmailSelection } from '@/hooks/useEmailSelection';
 import { useMarkInteractive } from '@/hooks/useMarkInteractive';
 import { getSelectionAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
+import { reportFailure } from '@/utils/report-failure';
 import {
   canAddLabel,
   getIdsWithLabel,
@@ -144,6 +146,7 @@ export function InboxScreen() {
       setLabelsMap(map);
     } catch (error) {
       console.error('Error loading labels map:', error);
+      reportFailure('Load labels', error);
     }
   }, [getLabels]);
 
@@ -168,6 +171,7 @@ export function InboxScreen() {
         nextPageToken: result.nextPageToken,
       });
     } catch (error) {
+      reportFailure('Load emails', error);
       setEmailState({
         emails: [],
         isLoading: false,
@@ -197,6 +201,7 @@ export function InboxScreen() {
       }));
     } catch (error) {
       console.error('Error loading more emails:', error);
+      reportFailure('Load more emails', error);
     } finally {
       setIsLoadingMore(false);
     }
@@ -259,6 +264,7 @@ export function InboxScreen() {
         setBatchProgress(progress);
       });
       if (result.failed.length > 0) {
+        reportFailure('Archive or remove label', result.failed[0]);
         setBatchErrorDetails({
           succeededCount: result.succeeded.length,
           failedItems: result.failed.map(f => ({
@@ -280,7 +286,7 @@ export function InboxScreen() {
             label: 'Undo',
             undo: async () => {
               try {
-                await addLabelsToEmails(ids, [sourceFolderId]);
+                throwIfAnyFailed(await addLabelsToEmails(ids, [sourceFolderId]));
               } catch (err) {
                 console.error('Error undoing label removal:', err);
                 throw err;
@@ -300,6 +306,7 @@ export function InboxScreen() {
 
     } catch (error: any) {
       console.error('Error removing labels:', error);
+      reportFailure('Archive or remove label', error);
       showToast(error.message || 'Failed to remove labels', 'error');
     } finally {
       setActionLoading(false);
@@ -323,6 +330,7 @@ export function InboxScreen() {
       });
 
       if (result.failed.length > 0) {
+        reportFailure('Move email', result.failed[0]);
         setBatchErrorDetails({
           succeededCount: result.succeeded.length,
           failedItems: result.failed.map(f => ({
@@ -342,7 +350,7 @@ export function InboxScreen() {
             label: 'Undo',
             undo: async () => {
               try {
-                await moveEmailsToLabel(ids, sourceFolderId, targetLabelId);
+                throwIfAnyFailed(await moveEmailsToLabel(ids, sourceFolderId, targetLabelId));
               } catch (err) {
                 console.error('Error undoing email move:', err);
                 throw err;
@@ -362,6 +370,7 @@ export function InboxScreen() {
 
     } catch (error: any) {
       console.error('Error moving emails:', error);
+      reportFailure('Move email', error);
       showToast(error.message || 'Failed to move emails', 'error');
     } finally {
       setActionLoading(false);
@@ -388,6 +397,7 @@ export function InboxScreen() {
         : await removeLabelFromEmails(ids, targetLabelId, setBatchProgress);
 
       if (result.failed.length > 0) {
+        reportFailure('Change label', result.failed[0]);
         setBatchErrorDetails({
           succeededCount: result.succeeded.length,
           failedItems: result.failed.map(f => ({
@@ -434,6 +444,7 @@ export function InboxScreen() {
 
     } catch (error: any) {
       console.error('Error changing label:', error);
+      reportFailure('Change label', error);
       showToast(error.message || 'Failed to update emails', 'error');
     } finally {
       setActionLoading(false);

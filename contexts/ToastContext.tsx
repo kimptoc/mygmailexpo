@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, ReactNode, useCallback, useRef, useEffect } from 'react';
 import { Toast, ToastType } from '@/components/ui/Toast';
+import { reportFailure } from '@/utils/report-failure';
 
 export interface UndoAction {
   id: string;
@@ -147,6 +148,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 }, 3000);
               })
               .catch((err) => {
+                reportFailure('Undo', err);
                 setToast({ message: err.message || 'Failed to undo', type: 'error', visible: true, undoAction: undefined });
                 undoCallbackTimeoutRef.current = setTimeout(() => {
                   hideToast();

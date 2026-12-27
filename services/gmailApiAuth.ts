@@ -7,6 +7,11 @@ export class GmailApiError extends Error {
   }
 }
 
+/** Label changes report per-email failures in their result instead of throwing. */
+export function throwIfAnyFailed({ failed }: { failed: { error: string; status: number }[] }) {
+  if (failed.length > 0) throw new GmailApiError(failed[0].status, failed[0].error);
+}
+
 export const withAuthRetryFactory = (
   ensureToken: () => Promise<string>,
   refreshAccessToken: () => Promise<string | null>

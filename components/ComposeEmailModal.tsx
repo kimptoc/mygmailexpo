@@ -15,6 +15,7 @@ import { useThemeColor } from '@/hooks/use-theme-color';
 import { useGmailApi } from '@/services/gmailApi';
 import { buildRfc2822Message, base64UrlEncode } from '@/utils/emailEncoder';
 import { useToast } from '@/contexts/ToastContext';
+import { reportFailure } from '@/utils/report-failure';
 
 interface Props {
   visible: boolean;
@@ -71,6 +72,7 @@ export function ComposeEmailModal({ visible, onClose, fromEmail }: Props) {
       onClose();
     } catch (err: any) {
       console.error('Send email error', err);
+      reportFailure('Send email', err);
       showToast(err?.message || 'Failed to send email', 'error');
     } finally {
       setLoading(false);
