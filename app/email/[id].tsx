@@ -3,6 +3,7 @@ import {
   View,
   StyleSheet,
   ScrollView,
+  type ScrollViewInstance,
   TouchableOpacity,
   Linking,
   Platform,
@@ -68,7 +69,7 @@ const EmailDetailScreen = () => {
   const measuredHeightRef = useRef(false);
   const [isPinching, setIsPinching] = useState(false);
   const [canPanEmail, setCanPanEmail] = useState(false);
-  const scrollViewRef = useRef<ScrollView | null>(null);
+  const scrollViewRef = useRef<ScrollViewInstance | null>(null);
   const scrollOffsetRef = useRef(0);
   const pendingScrollRef = useRef<number | null>(null);
   

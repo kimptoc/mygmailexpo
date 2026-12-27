@@ -136,7 +136,7 @@ const FolderScreen = () => {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
           ListEmptyComponent={
-            loading ? null : (
+            loading ? undefined : (
               <ThemedView style={styles.emptyContainer}>
                 <IconSymbol name="tray" size={48} color={textColor + '40'} />
                 <ThemedText style={[styles.emptyText, { color: textColor + '80' }]}>No emails in this folder</ThemedText>
