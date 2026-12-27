@@ -48,7 +48,7 @@ Android is installed directly rather than published on Google Play, as an APK bu
 - On the [Expo builds page](https://expo.dev/accounts/kimptoc/projects/mygmailexpo/builds), choose "Build from GitHub" with ref `main`, platform Android and profile `preview`.
 - Run `npm run build:android`, which starts [`build-android.yml`](./.eas/workflows/build-android.yml).
 
-An installed APK can also receive JavaScript changes as an update, without a new build. Merging to `main` doesn't send one. From an up-to-date checkout of `main`, run `npm run update:android`. It bundles on your own machine, so it uses no Expo builds or workflow minutes. Changes to native code still need a new build.
+An installed APK can also receive JavaScript changes as an update, without a new build. Merging to `main` sends one through the GitHub Actions workflow [`update-android.yml`](./.github/workflows/update-android.yml), using the same `EXPO_TOKEN` secret as the [website deploy](#web-deployment). To send it by hand, choose "Run workflow" on [its GitHub page](https://github.com/kimptoc/mygmailexpo/actions/workflows/update-android.yml), or run `npm run update:android` from an up-to-date checkout of `main`. None of these use Expo builds or workflow minutes. Changes to native code still need a new build.
 
 ### Production Deployments (iOS)
 

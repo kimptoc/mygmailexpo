@@ -1,0 +1,41 @@
+name: Send Android update
+
+# Sends JavaScript changes to installed Android APKs, which follow the EAS Update
+# branch `main`. Runs on GitHub, so it uses no Expo builds or workflow minutes.
+# Changes to native code still need a new APK.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  # Per ref, so a skipped run from another branch cannot replace a queued main update.
+  group: update-android-${{ github.ref }}
+
+jobs:
+  update:
+    # A manual run can pick any branch, but only main may reach the installed app.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      # constants/build-info.json is gitignored, and bundling fails without it.
+      - run: npm run build:info
+
+      - name: Publish the update
+        run: npx --yes eas-cli@28.5.0 update --branch main --platform android --environment preview --auto --non-interactive
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
