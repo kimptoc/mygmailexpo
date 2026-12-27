@@ -41,8 +41,9 @@ export function Toast({ message, type = 'info', visible, onHide, undoAction, onU
         }),
       ]);
       
-      animationRef.current.start(() => {
-        onHide();
+      // A stopped animation means a newer toast replaced this one, so don't hide it.
+      animationRef.current.start(({ finished }) => {
+        if (finished) onHide();
       });
     }
     
@@ -51,7 +52,7 @@ export function Toast({ message, type = 'info', visible, onHide, undoAction, onU
         animationRef.current.stop();
       }
     };
-  }, [visible, message, onHide, opacity, hasUndo]);
+  }, [visible, message, onHide, opacity, hasUndo, undoAction?.id]);
 
   if (!visible) return null;
 

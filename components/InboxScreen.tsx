@@ -32,6 +32,7 @@ import { useCurrentDay } from '@/hooks/useCurrentDay';
 import { useEmailSelection } from '@/hooks/useEmailSelection';
 import { getSelectionAction } from '@/utils/folder-actions';
 import { filterEmails } from '@/utils/email-filter';
+import { canAddLabel, getIdsWithoutLabel, withLabel, withoutLabel } from '@/utils/add-label';
 
 import { EmailItemSkeleton } from '@/components/EmailItemSkeleton';
 
@@ -77,11 +78,12 @@ export function InboxScreen() {
   const [actionLoading, setActionLoading] = useState(false);
   const [currentFolder, setCurrentFolder] = useState<GmailLabel | null>(null);
   const [showFolderModal, setShowFolderModal] = useState(false);
+  const [isAddingLabel, setIsAddingLabel] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [batchErrorDetails, setBatchErrorDetails] = useState<{
     succeededCount: number;
     failedItems: { id: string, subject?: string, error: string }[];
-    action: 'remove' | 'move';
+    action: 'remove' | 'move' | 'add-label';
     targetLabelId?: string;
   } | null>(null);
   const [batchProgress, setBatchProgress] = useState<BatchProgress | null>(null);
@@ -348,6 +350,73 @@ export function InboxScreen() {
     }
   }, [selectedIds, moveEmailsToLabel, currentFolder, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
 
+  const handleAddLabel = useCallback(async (targetLabelId: string, idsToProcess?: string[]) => {
+    setActionLoading(true);
+    const ids = idsToProcess ?? Array.from(selectedIds);
+    const newlyLabelledIds = getIdsWithoutLabel(emailState.emails, ids, targetLabelId);
+    setBatchProgress({
+      processed: 0,
+      total: ids.length,
+      succeeded: 0,
+      failed: 0,
+    });
+    try {
+      const result = await addLabelsToEmails(ids, [targetLabelId], (progress) => {
+        setBatchProgress(progress);
+      });
+
+      if (result.failed.length > 0) {
+        setBatchErrorDetails({
+          succeededCount: result.succeeded.length,
+          failedItems: result.failed.map(f => ({
+            ...f,
+            subject: emailState.emails.find(e => e.id === f.id)?.subject,
+          })),
+          action: 'add-label',
+          targetLabelId,
+        });
+        setShowErrorModal(true);
+      } else if (newlyLabelledIds.length === 0) {
+        showToast(`${ids.length} email(s) already had this label`);
+      } else {
+        showUndoToast(
+          `Label added to ${newlyLabelledIds.length} email(s)`,
+          {
+            id: `add-label-batch-${Date.now()}`,
+            label: 'Undo',
+            undo: async () => {
+              const undoResult = await removeLabelFromEmails(newlyLabelledIds, targetLabelId);
+              if (undoResult.failed.length > 0) {
+                // The list only reloads after a full undo, so show what did change.
+                const undoneIds = new Set(undoResult.succeeded);
+                setEmailState(prev => ({
+                  ...prev,
+                  emails: prev.emails.map(e => (undoneIds.has(e.id) ? withoutLabel(e, targetLabelId) : e)),
+                }));
+                throw new Error(`Failed to undo for ${undoResult.failed.length} email(s)`);
+              }
+            }
+          }
+        );
+      }
+
+      const succeededIds = new Set(result.succeeded);
+      setEmailState(prev => ({
+        ...prev,
+        emails: prev.emails.map(e => (succeededIds.has(e.id) ? withLabel(e, targetLabelId) : e)),
+      }));
+      clearSelection();
+      loadLabels();
+
+    } catch (error: any) {
+      console.error('Error adding label:', error);
+      showToast(error.message || 'Failed to add label', 'error');
+    } finally {
+      setActionLoading(false);
+      setBatchProgress(null);
+    }
+  }, [selectedIds, addLabelsToEmails, removeLabelFromEmails, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
+
   const handleRetryBatch = () => {
     if (!batchErrorDetails) return;
     
@@ -359,14 +428,24 @@ export function InboxScreen() {
       handleRemoveLabelBatch(failedIds);
     } else if (batchErrorDetails.action === 'move' && batchErrorDetails.targetLabelId) {
       handleMoveToFolder(batchErrorDetails.targetLabelId, failedIds);
+    } else if (batchErrorDetails.action === 'add-label' && batchErrorDetails.targetLabelId) {
+      handleAddLabel(batchErrorDetails.targetLabelId, failedIds);
     }
     // Still clear the original selection after retrying
     clearSelection();
     setBatchErrorDetails(null);
   };
 
+  const openFolderModal = (addingLabel: boolean) => {
+    setIsAddingLabel(addingLabel);
+    setShowFolderModal(true);
+  };
+
   const handleSelectFolder = useCallback((folder: GmailLabel) => {
-    if (isSelectionMode) {
+    if (isAddingLabel) {
+      handleAddLabel(folder.id);
+      setShowFolderModal(false);
+    } else if (isSelectionMode) {
       // Move selected emails to this folder
       handleMoveToFolder(folder.id);
       setShowFolderModal(false);
@@ -377,7 +456,7 @@ export function InboxScreen() {
       setShowFilterBar(false);
       loadEmails(folder.id);
     }
-  }, [isSelectionMode, loadEmails, handleMoveToFolder]);
+  }, [isAddingLabel, isSelectionMode, loadEmails, handleMoveToFolder, handleAddLabel]);
 
   const handleSelectFilterLabel = useCallback((label: GmailLabel) => {
     setFilterLabel(label);
@@ -478,7 +557,9 @@ export function InboxScreen() {
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
         onSelectFolder={handleSelectFolder}
-        currentFolderId={currentFolder?.id}
+        currentFolderId={isAddingLabel ? undefined : currentFolder?.id}
+        title={isAddingLabel ? 'Add Label' : undefined}
+        folderFilter={isAddingLabel ? canAddLabel : undefined}
       />
       <FolderSelectionModal
         visible={showLabelFilterModal}
@@ -538,7 +619,14 @@ export function InboxScreen() {
                     </TouchableOpacity>
                   )}
                   <TouchableOpacity
-                    onPress={() => setShowFolderModal(true)}
+                    onPress={() => openFolderModal(true)}
+                    style={styles.selectionActionButton}
+                    accessibilityLabel="Add label"
+                  >
+                    <IconSymbol name="tag" size={iconSize} color={selectionHeaderText} />
+                  </TouchableOpacity>
+                  <TouchableOpacity
+                    onPress={() => openFolderModal(false)}
                     style={styles.selectionActionButton}
                     accessibilityLabel="Move to folder"
                   >
@@ -589,7 +677,7 @@ export function InboxScreen() {
       ) : (
         <View style={[styles.header, { borderBottomColor: textColor + '20' }]}>
           <View style={styles.headerLeft}>
-            <TouchableOpacity onPress={() => setShowFolderModal(true)}>
+            <TouchableOpacity onPress={() => openFolderModal(false)}>
               <View style={styles.folderSelector}>
                 <IconSymbol name="folder" size={20} color={tintColor} />
                 <Text style={[styles.headerTitle, { color: textColor }]}>
