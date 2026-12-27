@@ -43,8 +43,9 @@ App builds only start by hand, because the Expo plan has a limited number of the
 
 ### Android Builds
 
-Android is installed directly rather than published on Google Play, as an APK built with the `preview` profile. Start a build in either of these ways, then open the finished build on an Android device to install it:
+Android is installed directly rather than published on Google Play, as an APK built with the `preview` profile. Start a build in any of these ways, then open the finished build on an Android device to install it:
 
+- Choose "Run workflow" on [the GitHub page for `build-android.yml`](https://github.com/kimptoc/mygmailexpo/actions/workflows/build-android.yml). It needs the `EXPO_TOKEN` secret and uses no Expo workflow minutes.
 - On the [Expo builds page](https://expo.dev/accounts/kimptoc/projects/mygmailexpo/builds), choose "Build from GitHub" with ref `main`, platform Android and profile `preview`.
 - Run `npm run build:android`, which starts [`build-android.yml`](./.eas/workflows/build-android.yml).
 
@@ -54,10 +55,9 @@ Changes to native code, including native packages, still need a new build. Raise
 
 ### Production Deployments (iOS)
 
-[`deploy-to-production.yml`](./.eas/workflows/deploy-to-production.yml) builds the iOS app and submits it to App Store Connect. When the native code hasn't changed since an earlier build, it publishes an update instead and uses no build. Start it in either of these ways:
+To build the iOS app and send it to TestFlight, choose "Run workflow" on [the GitHub page for `build-ios.yml`](https://github.com/kimptoc/mygmailexpo/actions/workflows/build-ios.yml). GitHub only starts the build, using the `EXPO_TOKEN` secret, so a green run means that the build has started. Expo then builds the app and submits it; follow that on the [Expo builds page](https://expo.dev/accounts/kimptoc/projects/mygmailexpo/builds). Every run uses one iOS build. If the build succeeds but its submission fails, run `npx eas-cli@latest submit --platform ios --latest` instead of building again.
 
-- [Publish a GitHub release](https://github.com/kimptoc/mygmailexpo/releases/new) from `main` with a new tag that starts with `ios-`, such as `ios-2026-12-26`.
-- Run `npm run deploy`.
+Alternatively, `npm run deploy` starts [`deploy-to-production.yml`](./.eas/workflows/deploy-to-production.yml) on Expo, which needs Expo workflow minutes. When the native code hasn't changed since an earlier build, it publishes an update instead and uses no build. Use one or the other, not both. Tags and GitHub releases don't start a build.
 
 "Build from GitHub" on Expo also builds iOS with the `production` profile, but doesn't submit it. Note - you'll need to follow the [Prerequisites](https://docs.expo.dev/eas/workflows/examples/deploy-to-production/#prerequisites) to ensure you're set up to submit to the Apple store.
 

@@ -1,0 +1,33 @@
+name: Build Android app
+
+# Starts a build of the installable APK on Expo, without waiting for it to finish. Android is not
+# published on Google Play, so nothing is submitted.
+# Expo builds are limited, so this only starts by hand. Don't add a push, tag or release trigger.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    # A manual run can pick any branch, but the installed app follows main's updates.
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # The app config loads plugins from node_modules.
+      - run: npm ci
+
+      - name: Start the build
+        run: npx --yes eas-cli@28.5.0 build --platform android --profile preview --non-interactive --no-wait
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
