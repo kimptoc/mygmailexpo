@@ -25,6 +25,8 @@ interface FolderSelectionModalProps {
   onSelectFolder: (folder: GmailLabel) => void;
   currentFolderId?: string;
   title?: string;
+  /** Limits which folders are listed. Pass a stable function. */
+  folderFilter?: (folder: GmailLabel) => boolean;
 }
 
 const MIN_COLUMN_WIDTH = 240;
@@ -36,8 +38,13 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   onSelectFolder,
   currentFolderId,
   title = 'Select Folder',
+  folderFilter,
 }) => {
-  const { folders, recentFolders, loading, error, loadFolders, addToRecentFolders } = useFolders();
+  const { folders: allFolders, recentFolders, loading, error, loadFolders, addToRecentFolders } = useFolders();
+  const folders = useMemo(
+    () => (folderFilter ? allFolders.filter(folderFilter) : allFolders),
+    [allFolders, folderFilter]
+  );
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredFolders, setFilteredFolders] = useState<GmailLabel[]>([]);
   const { width } = useWindowDimensions();

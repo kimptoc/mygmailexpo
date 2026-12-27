@@ -71,6 +71,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     if (toastTimeoutRef.current) {
       clearTimeout(toastTimeoutRef.current);
     }
+    if (undoCallbackTimeoutRef.current) {
+      clearTimeout(undoCallbackTimeoutRef.current);
+      undoCallbackTimeoutRef.current = null;
+    }
     setToast({ message, type, visible: true, undoAction: undefined });
     currentUndoIdRef.current = null;
   }, []);
@@ -80,6 +84,11 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       clearTimeout(timeoutRef.current);
     }
 
+    // Otherwise the "Undone" timer would hide this newer toast early.
+    if (undoCallbackTimeoutRef.current) {
+      clearTimeout(undoCallbackTimeoutRef.current);
+      undoCallbackTimeoutRef.current = null;
+    }
     const undoId = undoAction.id;
     currentUndoIdRef.current = undoId;
 

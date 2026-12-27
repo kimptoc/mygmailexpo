@@ -24,6 +24,8 @@ import { useToast } from '@/contexts/ToastContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 import { getSelectionAction } from '@/utils/folder-actions';
+import { canAddLabel, withLabel, withoutLabel } from '@/utils/add-label';
+import { GmailLabel } from '@/types/folder';
 import { splitTextOnUrls } from '@/utils/auto-link-urls';
 import { emailLoadErrorMessage } from '@/utils/email-load-error';
 import { getEmailWebViewInjectedJavaScript } from '@/utils/email-webview-script';
@@ -50,6 +52,7 @@ const EmailDetailScreen = () => {
   const [actionLoading, setActionLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFolderModal, setShowFolderModal] = useState(false);
+  const [isAddingLabel, setIsAddingLabel] = useState(false);
   const [webViewHeight, setWebViewHeight] = useState(windowHeight - 250);
   const [iframeHeight, setIframeHeight] = useState(300);
   const measuredHeightRef = useRef(false);
@@ -177,6 +180,44 @@ const EmailDetailScreen = () => {
     }
   };
 
+  const handleAddLabel = async (label: GmailLabel) => {
+    if (!email) return;
+    const alreadyLabelled = email.labelIds.includes(label.id);
+    setActionLoading(true);
+    try {
+      const result = await addLabelsToEmails([id], [label.id]);
+      if (result.failed.length > 0) throw new Error(result.failed[0].error);
+      setLabelsMap(prev => ({ ...prev, [label.id]: label }));
+      setEmail(prev => prev && withLabel(prev, label.id));
+      if (alreadyLabelled) {
+        showToast(`Email already had the label ${label.name}`);
+      } else {
+        showUndoToast(
+          `Label ${label.name} added`,
+          {
+            id: `add-label-${id}-${Date.now()}`,
+            label: 'Undo',
+            undo: async () => {
+              const undoResult = await removeLabelFromEmails([id], label.id);
+              if (undoResult.failed.length > 0) throw new Error(undoResult.failed[0].error);
+              setEmail(prev => prev && withoutLabel(prev, label.id));
+            }
+          }
+        );
+      }
+    } catch (err: any) {
+      console.error('Error adding label:', err);
+      showToast(err.message || 'Failed to add label', 'error');
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const openFolderModal = (addingLabel: boolean) => {
+    setIsAddingLabel(addingLabel);
+    setShowFolderModal(true);
+  };
+
   const selectionAction = useMemo(
     () => getSelectionAction(folderId ?? 'INBOX'),
     [folderId]
@@ -263,8 +304,10 @@ const EmailDetailScreen = () => {
       <FolderSelectionModal
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
-        onSelectFolder={handleMoveToFolder}
-        currentFolderId={email?.labelIds[0]}
+        onSelectFolder={isAddingLabel ? handleAddLabel : handleMoveToFolder}
+        currentFolderId={isAddingLabel ? undefined : email?.labelIds[0]}
+        title={isAddingLabel ? 'Add Label' : undefined}
+        folderFilter={isAddingLabel ? canAddLabel : undefined}
       />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -299,7 +342,15 @@ const EmailDetailScreen = () => {
                 </TouchableOpacity>
               )}
               <TouchableOpacity
-                onPress={() => setShowFolderModal(true)}
+                onPress={() => openFolderModal(true)}
+                style={[styles.actionButton, styles.actionHitSlop]}
+                accessibilityLabel="Add label"
+                {...{ title: "Add label" } as any}
+              >
+                <IconSymbol name="tag" size={isLargeScreen ? 28 : 22} color={textColor} />
+              </TouchableOpacity>
+              <TouchableOpacity
+                onPress={() => openFolderModal(false)}
                 style={[styles.actionButton, styles.actionHitSlop]}
                 accessibilityLabel="Move to folder"
                 {...{ title: "Move to folder" } as any}
