@@ -398,6 +398,9 @@ const EmailDetailScreen = () => {
                   // iOS only: lets an email wider than the screen pan sideways.
                   scrollEnabled={canPanEmail}
                   bounces={false}
+                  // iOS only: by default the web view puts back the status bar style from when the
+                  // email was opened, which is unreadable after a dark/light mode switch.
+                  autoManageStatusBarEnabled={false}
                   setBuiltInZoomControls={false}
                   injectedJavaScript={getEmailWebViewInjectedJavaScript('native')}
                   onMessage={(event: any) => {
