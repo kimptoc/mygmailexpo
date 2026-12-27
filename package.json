@@ -15,6 +15,7 @@
     "draft": "npx eas-cli@latest workflow:run create-draft.yml",
     "development-builds": "npx eas-cli@latest workflow:run create-development-builds.yml",
     "build:android": "npx eas-cli@latest workflow:run build-android.yml",
+    "update:android": "npm run build:info && npx eas-cli@latest update --branch main --platform android --environment preview --auto",
     "deploy": "npx eas-cli@latest workflow:run deploy-to-production.yml",
     "build:web": "WEB_BUILD=1 npm run build:info && WEB_BUILD=1 expo export --platform web --clear",
     "deploy:web": "npm run build:web && npx eas-cli@latest deploy --environment production",
