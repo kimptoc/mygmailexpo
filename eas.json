@@ -24,6 +24,7 @@
       "distribution": "internal",
       "channel": "main",
       "android": {
+        "autoIncrement": true,
         "image": "latest"
       },
       "ios": {

@@ -1,3 +1,4 @@
+import * as Application from 'expo-application';
 import React from 'react';
 import { StyleSheet, View, ScrollView, Platform } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
@@ -5,24 +6,17 @@ import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import buildInfo from '@/constants/build-info.json';
+import { formatAppVersion, formatBundleDate } from '@/utils/version-info';
 
 export default function InfoScreen() {
   const backgroundColor = useThemeColor({}, 'background');
   const textColor = useThemeColor({}, 'text');
   const separatorColor = useThemeColor({}, 'separator');
 
-  const isPlaceholder = buildInfo?.version === '0.0.0' && buildInfo?.buildDate === '1970-01-01T00:00:00.000Z';
-  const buildDate = !isPlaceholder && buildInfo?.buildDate ? new Date(buildInfo.buildDate) : null;
-  const formattedDate = buildDate && !Number.isNaN(buildDate.getTime())
-    ? buildDate.toLocaleString(undefined, {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric',
-        hour: '2-digit',
-        minute: '2-digit',
-        second: '2-digit',
-      })
-    : 'Unknown';
+  const appVersion = formatAppVersion(
+    Application.nativeApplicationVersion,
+    Application.nativeBuildVersion
+  );
 
   return (
     <ThemedView style={[styles.container, { backgroundColor }]}>
@@ -40,16 +34,27 @@ export default function InfoScreen() {
 
           <View style={[styles.divider, { backgroundColor: separatorColor }]} />
 
+          {appVersion && (
+            <>
+              <View style={styles.infoRow}>
+                <ThemedText style={styles.label}>App Version</ThemedText>
+                <ThemedText style={styles.value}>{appVersion}</ThemedText>
+              </View>
+
+              <View style={[styles.divider, { backgroundColor: separatorColor }]} />
+            </>
+          )}
+
           <View style={styles.infoRow}>
-            <ThemedText style={styles.label}>Version</ThemedText>
-            <ThemedText style={styles.value}>{buildInfo.version}</ThemedText>
+            <ThemedText style={styles.label}>JavaScript Version</ThemedText>
+            <ThemedText style={styles.value}>{buildInfo.commit || 'Unknown'}</ThemedText>
           </View>
 
           <View style={[styles.divider, { backgroundColor: separatorColor }]} />
 
           <View style={styles.infoRow}>
-            <ThemedText style={styles.label}>Build Date</ThemedText>
-            <ThemedText style={styles.value}>{formattedDate}</ThemedText>
+            <ThemedText style={styles.label}>JavaScript Date</ThemedText>
+            <ThemedText style={styles.value}>{formatBundleDate(buildInfo.buildDate)}</ThemedText>
           </View>
 
           <View style={[styles.divider, { backgroundColor: separatorColor }]} />
