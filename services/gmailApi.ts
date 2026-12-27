@@ -3,7 +3,7 @@ import { decodeHtmlEntities } from '@/utils/html-entities';
 import { useAuth } from '@/contexts/AuthContext';
 import { GmailLabel } from '@/types/folder';
 import { Email, EmailDetail } from '@/types/gmail';
-import { LabelChange, searchesTrashOrSpam } from '@/utils/search-results';
+import { LabelChange, searchCovers } from '@/utils/search-results';
 import { ALL_MAIL_ID } from '@/utils/folder-actions';
 import { GmailApiError, withAuthRetryFactory } from './gmailApiAuth';
 import { fetchWithBackoff } from './fetchWithBackoff';
@@ -104,9 +104,13 @@ export class GmailApiService {
 
       if (searchQuery) {
         url += `&q=${encodeURIComponent(searchQuery)}`;
-        if (['TRASH', 'SPAM'].includes(labelId) || searchesTrashOrSpam(searchQuery)) {
-          url += '&includeSpamTrash=true';
-        }
+      }
+
+      const coversTrashOrSpam = (['TRASH', 'SPAM'] as const).some(
+        folderId => folderId === labelId || searchCovers(searchQuery ?? '', folderId)
+      );
+      if (coversTrashOrSpam) {
+        url += '&includeSpamTrash=true';
       }
 
       if (pageToken) {

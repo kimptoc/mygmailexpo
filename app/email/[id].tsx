@@ -44,7 +44,7 @@ import { emailLoadErrorMessage } from '@/utils/email-load-error';
 import { getEmailWebViewInjectedJavaScript } from '@/utils/email-webview-script';
 import { buildEmailHtml } from '@/utils/email-html';
 import { reportFailure } from '@/utils/report-failure';
-import { getMoveChanges, undoLabelChanges } from '@/utils/search-results';
+import { getMoveChanges, type LabelChange, undoLabelChanges } from '@/utils/search-results';
 import { getGmailMessageUrl } from '@/utils/gmail-web-links';
 
 const EmailDetailScreen = () => {
@@ -184,9 +184,12 @@ const EmailDetailScreen = () => {
     try {
       // Opened from search results, the email can be in any folder. Look it up again, because an
       // Undo tapped on this screen may have moved it since it loaded.
-      const searchChanges = folderId === ALL_MAIL_ID
-        ? getMoveChanges([await getEmailDetail(id)], targetLabelId)
-        : null;
+      let searchChanges: LabelChange[] | null = null;
+      if (folderId === ALL_MAIL_ID) {
+        const latestEmail = await getEmailDetail(id);
+        setEmail(latestEmail);
+        searchChanges = getMoveChanges([latestEmail], targetLabelId);
+      }
       if (searchChanges?.length === 0) {
         showToast(`Email is already in ${folder.name}`);
         setActionLoading(false);

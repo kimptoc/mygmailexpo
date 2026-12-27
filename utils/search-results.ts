@@ -37,12 +37,11 @@ export function undoLabelChanges(changes: LabelChange[]): LabelChange[] {
   }));
 }
 
-// Not -in:trash, which keeps those emails out.
-const TRASH_OR_SPAM_SEARCH = /(^|[\s({])(in|label):"?(trash|spam|anywhere)\b/i;
-
-/** Gmail leaves Trash and Spam out of a search unless it asks for them. */
-export function searchesTrashOrSpam(searchQuery: string): boolean {
-  return TRASH_OR_SPAM_SEARCH.test(searchQuery);
+/** Gmail leaves Trash and Spam out of a search unless it asks for them, as in:trash does and -in:trash doesn't. */
+export function searchCovers(searchQuery: string, folderId: 'TRASH' | 'SPAM'): boolean {
+  const withoutExcludedGroups = searchQuery.replace(/-(\([^)]*\)|\{[^}]*\})/g, ' ');
+  const folders = withoutExcludedGroups.matchAll(/(?:^|[\s({])(?:in|label):"?(trash|spam|anywhere)\b/gi);
+  return [...folders].some(([, name]) => ['ANYWHERE', folderId].includes(name.toUpperCase()));
 }
 
 /** Shows finished moves in the results. Emails now in Trash or Spam go, unless the search covers those. */
@@ -56,7 +55,6 @@ export function applyMoveToResults<T extends LabelledEmail>(
   const doneChanges = new Map(
     changes.filter(change => succeeded.has(change.id)).map(change => [change.id, change])
   );
-  const keepsTrashAndSpam = searchesTrashOrSpam(searchQuery);
   return emails.flatMap(email => {
     const change = doneChanges.get(email.id);
     if (!change) return [email];
@@ -64,7 +62,9 @@ export function applyMoveToResults<T extends LabelledEmail>(
       withLabel,
       change.removeLabelIds.reduce(withoutLabel, email)
     );
-    const isGone = moved.labelIds.some(id => id === 'TRASH' || id === 'SPAM');
-    return isGone && !keepsTrashAndSpam ? [] : [moved];
+    const isGone = (['TRASH', 'SPAM'] as const).some(
+      folderId => moved.labelIds.includes(folderId) && !searchCovers(searchQuery, folderId)
+    );
+    return isGone ? [] : [moved];
   });
 }

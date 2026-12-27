@@ -1,4 +1,4 @@
-import { applyMoveToResults, getMoveChanges, searchesTrashOrSpam, undoLabelChanges } from './search-results';
+import { applyMoveToResults, getMoveChanges, searchCovers, undoLabelChanges } from './search-results';
 
 const inInbox = { id: 'inbox', labelIds: ['INBOX', 'UNREAD', 'Label_other'] };
 const archived = { id: 'archived', labelIds: ['Label_other'] };
@@ -56,14 +56,26 @@ describe('applyMoveToResults', () => {
   });
 });
 
-describe('searchesTrashOrSpam', () => {
-  it.each(['in:trash', 'from:bob In:Spam', '{in:inbox in:trash}', 'in:anywhere bob', 'label:trash'])(
-    'is true for %s',
-    query => expect(searchesTrashOrSpam(query)).toBe(true)
-  );
+describe('searchCovers', () => {
+  it.each([
+    ['in:trash', true, false],
+    ['from:bob In:Spam', false, true],
+    ['{in:inbox in:trash}', true, false],
+    ['label:trash', true, false],
+    ['in:anywhere bob', true, true],
+    ['bob', false, false],
+    ['-in:trash bob', false, false],
+    ['-(in:trash) bob', false, false],
+    ['-{in:inbox in:trash}', false, false],
+    ['trash collection', false, false],
+    ['in:trashy', false, false],
+  ])('%s', (query, trash, spam) => {
+    expect(searchCovers(query, 'TRASH')).toBe(trash);
+    expect(searchCovers(query, 'SPAM')).toBe(spam);
+  });
 
-  it.each(['bob', '-in:trash bob', 'in:inbox', 'trash collection', 'in:trashy'])(
-    'is false for %s',
-    query => expect(searchesTrashOrSpam(query)).toBe(false)
-  );
+  it('drops an email moved to Spam from a search of Trash', () => {
+    const changes = getMoveChanges([inTrash], 'SPAM');
+    expect(applyMoveToResults([inTrash], changes, ['trash'], 'in:trash')).toEqual([]);
+  });
 });

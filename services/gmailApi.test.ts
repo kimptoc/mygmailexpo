@@ -223,6 +223,8 @@ describe('GmailApiService search', () => {
   it.each([
     ['ALL', 'in:trash bob', 'true'],
     ['TRASH', 'bob', 'true'],
+    ['TRASH', undefined, 'true'],
+    ['INBOX', undefined, null],
     ['ALL', 'bob', null],
   ])('includes Trash and Spam only when asked for (%s, %s)', async (labelId, query, expected) => {
     await new GmailApiService().getEmailsByLabel('token', labelId, 20, undefined, query);

@@ -301,7 +301,17 @@ export function InboxScreen() {
     }
   }, [visibleEmails, selectedIds.size, selectAll, clearSelection]);
 
+  // Another list may have been opened while the emails were changing. If so, reload that one instead.
+  const updateListedEmails = useCallback((loadId: number, update: (emails: Email[]) => Email[]) => {
+    if (loadId === latestLoadRef.current) {
+      setEmailState(prev => ({ ...prev, emails: update(prev.emails) }));
+    } else {
+      triggerRefresh();
+    }
+  }, [triggerRefresh]);
+
   const handleRemoveLabelBatch = useCallback(async (idsToProcess?: string[]) => {
+    const loadId = latestLoadRef.current;
     setActionLoading(true);
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id ?? 'INBOX';
@@ -349,10 +359,7 @@ export function InboxScreen() {
       }
 
       const succeededIds = new Set(result.succeeded);
-      setEmailState(prev => ({
-        ...prev,
-        emails: prev.emails.filter(e => !succeededIds.has(e.id)),
-      }));
+      updateListedEmails(loadId, emails => emails.filter(e => !succeededIds.has(e.id)));
       clearSelection();
       loadLabels();
 
@@ -364,9 +371,10 @@ export function InboxScreen() {
       setActionLoading(false);
       setBatchProgress(null);
     }
-  }, [selectedIds, currentFolder, removeLabelFromEmails, addLabelsToEmails, moveEmailsToLabel, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
+  }, [selectedIds, currentFolder, removeLabelFromEmails, addLabelsToEmails, moveEmailsToLabel, clearSelection, loadLabels, showToast, showUndoToast, updateListedEmails, emailState.emails]);
 
   const handleMoveToFolder = useCallback(async (targetLabelId: string, idsToProcess?: string[]) => {
+    const loadId = latestLoadRef.current;
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id || 'INBOX';
     // Search results can each be in a different folder.
@@ -425,12 +433,9 @@ export function InboxScreen() {
       }
 
       const succeededIds = new Set(result.succeeded);
-      setEmailState(prev => ({
-        ...prev,
-        emails: searchChanges
-          ? applyMoveToResults(prev.emails, searchChanges, result.succeeded, activeSearch?.query ?? '')
-          : prev.emails.filter(e => !succeededIds.has(e.id)),
-      }));
+      updateListedEmails(loadId, emails => searchChanges
+        ? applyMoveToResults(emails, searchChanges, result.succeeded, activeSearch?.query ?? '')
+        : emails.filter(e => !succeededIds.has(e.id)));
       clearSelection();
       loadLabels();
 
@@ -442,7 +447,7 @@ export function InboxScreen() {
       setActionLoading(false);
       setBatchProgress(null);
     }
-  }, [selectedIds, moveEmailsToLabel, changeLabels, activeSearch, currentFolder, clearSelection, loadLabels, showToast, showUndoToast, emailState.emails]);
+  }, [selectedIds, moveEmailsToLabel, changeLabels, activeSearch, currentFolder, clearSelection, loadLabels, showToast, showUndoToast, updateListedEmails, emailState.emails]);
 
   // Adds or takes off a label while the emails stay in the list.
   const handleSetLabel = useCallback(async (targetLabelId: string, add: boolean, idsToProcess?: string[]) => {
