@@ -600,6 +600,7 @@ export function InboxScreen() {
         currentFolderId={isAddingLabel ? undefined : currentFolder?.id}
         title={isAddingLabel ? 'Add Label' : undefined}
         folderFilter={isAddingLabel ? canAddLabel : undefined}
+        canCreateLabel={isSelectionMode && !isAddingLabel}
       />
       <FolderSelectionModal
         visible={showLabelFilterModal}

@@ -46,6 +46,16 @@ export interface BatchProgress {
   failed: number;
 }
 
+function toGmailLabel(label: any): GmailLabel {
+  return {
+    id: label.id,
+    name: label.name,
+    type: (label.type ?? 'user').toLowerCase(),
+    backgroundColor: label.color?.backgroundColor,
+    textColor: label.color?.textColor,
+  };
+}
+
 export class GmailApiService {
   private static instance: GmailApiService;
   private baseUrl = 'https://www.googleapis.com/gmail/v1/users/me';
@@ -74,17 +84,30 @@ export class GmailApiService {
       }
 
       const data = await response.json();
-      return data.labels.map((label: any) => ({
-        id: label.id,
-        name: label.name,
-        type: label.type.toLowerCase(),
-        backgroundColor: label.color?.backgroundColor,
-        textColor: label.color?.textColor,
-      })) || [];
+      return data.labels.map(toGmailLabel) || [];
     } catch (error) {
       console.error('Error fetching labels:', error);
       throw error;
     }
+  }
+
+  async createLabel(accessToken: string, name: string): Promise<GmailLabel> {
+    const response = await fetchWithBackoff(`${this.baseUrl}/labels`, {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ name }),
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      const errorMessage = errorData.error?.message || `Failed with status ${response.status}`;
+      throw new GmailApiError(response.status, errorMessage);
+    }
+
+    return toGmailLabel(await response.json());
   }
 
   async getEmailsByLabel(
@@ -427,6 +450,10 @@ export const useGmailApi = () => {
     return withAuthRetry((token) => GmailApiService.getInstance().getLabels(token));
   };
 
+  const createLabel = async (name: string): Promise<GmailLabel> => {
+    return withAuthRetry((token) => GmailApiService.getInstance().createLabel(token, name));
+  };
+
   const getEmailsByLabel = async (
     labelId: string,
     maxResults: number = 20,
@@ -482,6 +509,7 @@ export const useGmailApi = () => {
 
   return {
     getLabels,
+    createLabel,
     getEmailsByLabel,
     getEmailDetail,
     markAsRead,

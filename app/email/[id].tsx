@@ -373,6 +373,7 @@ const EmailDetailScreen = () => {
         currentFolderId={isAddingLabel ? undefined : (folderId || 'INBOX')}
         title={isAddingLabel ? 'Add Label' : undefined}
         folderFilter={isAddingLabel ? canAddLabel : undefined}
+        canCreateLabel={!isAddingLabel}
       />
       <View style={styles.header}>
         <View style={styles.headerLeft}>

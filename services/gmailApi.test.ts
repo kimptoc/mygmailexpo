@@ -196,3 +196,40 @@ describe('GmailApiService snippets', () => {
     expect(email.attachments).toEqual([{ filename: 'photo.png', size: 2048 }]);
   });
 });
+
+describe('GmailApiService createLabel', () => {
+  const fetchWithBackoffMock = fetchWithBackoff as jest.MockedFunction<typeof fetchWithBackoff>;
+
+  beforeEach(() => {
+    fetchWithBackoffMock.mockReset();
+  });
+
+  it('posts the name and returns the new label', async () => {
+    fetchWithBackoffMock.mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({ id: 'Label_9', name: 'Travel', type: 'user' }),
+    } as Response);
+
+    const label = await new GmailApiService().createLabel('token', 'Travel');
+
+    expect(label).toMatchObject({ id: 'Label_9', name: 'Travel', type: 'user' });
+    const [url, options] = fetchWithBackoffMock.mock.calls[0];
+    expect(url).toMatch(/\/users\/me\/labels$/);
+    expect(options.method).toBe('POST');
+    expect(JSON.parse(options.body as string)).toEqual({ name: 'Travel' });
+  });
+
+  it('throws the status and message when Gmail refuses', async () => {
+    fetchWithBackoffMock.mockResolvedValue({
+      ok: false,
+      status: 409,
+      json: async () => ({ error: { message: 'Label name exists or conflicts' } }),
+    } as Response);
+
+    await expect(new GmailApiService().createLabel('token', 'Travel')).rejects.toMatchObject({
+      status: 409,
+      message: 'Label name exists or conflicts',
+    });
+  });
+});
