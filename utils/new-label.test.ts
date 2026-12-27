@@ -1,4 +1,4 @@
-import { GmailApiError } from '@/services/gmailApiAuth';
+import { GmailApiError, SESSION_EXPIRED_MESSAGE } from '@/services/gmailApiAuth';
 import { createLabelErrorMessage, getNewLabelName, isLabelNameTaken } from './new-label';
 
 describe('getNewLabelName', () => {
@@ -37,9 +37,9 @@ describe('createLabelErrorMessage', () => {
     expect(createLabelErrorMessage(error, 'Spam')).toContain('doesn\'t allow the label name "Spam"');
   });
 
-  it('keeps the session expired message', () => {
-    const error = new Error('Session expired. Please sign in again.');
-    expect(createLabelErrorMessage(error, 'Travel')).toBe(error.message);
+  it('asks to sign in again when the session has expired', () => {
+    expect(createLabelErrorMessage(new Error(SESSION_EXPIRED_MESSAGE), 'Travel')).toBe(SESSION_EXPIRED_MESSAGE);
+    expect(createLabelErrorMessage(new GmailApiError(401, 'Invalid Credentials'), 'Travel')).toBe(SESSION_EXPIRED_MESSAGE);
   });
 
   it('says the emails have not moved for anything else', () => {

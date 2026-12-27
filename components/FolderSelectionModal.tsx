@@ -9,6 +9,8 @@ import {
   Pressable,
   ActivityIndicator,
   useWindowDimensions,
+  AccessibilityInfo,
+  Platform,
 } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -54,6 +56,8 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   const [createError, setCreateError] = useState<string | null>(null);
   // Changes when the picker closes, so a label that arrives late doesn't move any emails.
   const openCountRef = useRef(0);
+  // The open count of the request in progress. State alone would let a fast second tap through.
+  const creatingForRef = useRef<number | null>(null);
   const newLabelName = useMemo(
     () => (canCreateLabel ? getNewLabelName(searchQuery, allFolders) : null),
     [canCreateLabel, searchQuery, allFolders]
@@ -104,6 +108,11 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   const handleSelectFolder = (folder: GmailLabel) => {
     addToRecentFolders(folder);
     onSelectFolder(folder);
+    handleClose();
+  };
+
+  const handleClose = () => {
+    openCountRef.current += 1;
     onClose();
   };
 
@@ -114,6 +123,8 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
 
   const handleCreateLabel = async (name: string) => {
     const openCount = openCountRef.current;
+    if (creatingForRef.current === openCount) return;
+    creatingForRef.current = openCount;
     const isStillOpen = () => openCountRef.current === openCount;
     setIsCreating(true);
     setCreateError(null);
@@ -122,11 +133,17 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
       if (isStillOpen()) handleSelectFolder(label);
     } catch (err) {
       if (!isStillOpen()) return;
-      setCreateError(createLabelErrorMessage(err, name));
+      const message = createLabelErrorMessage(err, name);
+      setCreateError(message);
+      // iOS has no live regions, so VoiceOver has to be told.
+      if (Platform.OS === 'ios') AccessibilityInfo.announceForAccessibility(message);
       // The label was probably made elsewhere since the list loaded, so show it.
       if (isLabelNameTaken(err)) loadFolders();
     } finally {
-      if (isStillOpen()) setIsCreating(false);
+      if (isStillOpen()) {
+        creatingForRef.current = null;
+        setIsCreating(false);
+      }
     }
   };
 
@@ -182,13 +199,13 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
       animationType="slide"
       transparent={true}
       visible={visible}
-      onRequestClose={onClose}
+      onRequestClose={handleClose}
     >
-      <Pressable style={styles.overlay} onPress={onClose}>
+      <Pressable style={styles.overlay} onPress={handleClose}>
         <Pressable style={[styles.modalContainer, { backgroundColor }]} onPress={() => {}}>
           <ThemedView style={[styles.header, { borderBottomColor: separatorColor }]}>
             <ThemedText type="title" style={styles.title}>{title}</ThemedText>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
               <IconSymbol name="xmark" size={24} color={textColor} />
             </TouchableOpacity>
           </ThemedView>
@@ -215,6 +232,7 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
             <ThemedView
               style={[styles.errorContainer, { backgroundColor: errorBackgroundColor }]}
               accessibilityRole="alert"
+              accessibilityLiveRegion="polite"
             >
               <ThemedText style={[styles.errorText, { color: errorColor }]} selectable>
                 {createError}
@@ -228,7 +246,10 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
               onPress={() => handleCreateLabel(newLabelName)}
               disabled={isCreating}
               accessibilityRole="button"
-              accessibilityLabel={`Create label ${newLabelName} and move`}
+              accessibilityLabel={
+                isCreating ? `Creating label ${newLabelName}` : `Create label ${newLabelName} and move`
+              }
+              accessibilityState={{ disabled: isCreating, busy: isCreating }}
             >
               <View style={styles.folderIcon}>
                 {isCreating ? (

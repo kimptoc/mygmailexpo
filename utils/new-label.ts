@@ -1,3 +1,4 @@
+import { SESSION_EXPIRED_MESSAGE } from '@/services/gmailApiAuth';
 import type { GmailLabel } from '@/types/folder';
 
 /** The label name to offer for the typed text, or null when it's blank or already in use. */
@@ -19,8 +20,8 @@ export function createLabelErrorMessage(error: unknown, name: string): string {
   }
   const status = getStatus(error);
   if (status === 400) return `Gmail doesn't allow the label name "${name}". Try another name.`;
-  if (status === undefined && error instanceof Error && error.message.startsWith('Session expired')) {
-    return error.message;
+  if (status === 401 || (error instanceof Error && error.message === SESSION_EXPIRED_MESSAGE)) {
+    return SESSION_EXPIRED_MESSAGE;
   }
   return `Couldn't create the label "${name}". Your emails haven't moved. Please try again.`;
 }

@@ -92,7 +92,8 @@ export class GmailApiService {
   }
 
   async createLabel(accessToken: string, name: string): Promise<GmailLabel> {
-    const response = await fetchWithBackoff(`${this.baseUrl}/labels`, {
+    // Not retried: if Gmail made the label but the reply failed, a retry would say the name is taken.
+    const response = await fetch(`${this.baseUrl}/labels`, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${accessToken}`,

@@ -198,38 +198,43 @@ describe('GmailApiService snippets', () => {
 });
 
 describe('GmailApiService createLabel', () => {
-  const fetchWithBackoffMock = fetchWithBackoff as jest.MockedFunction<typeof fetchWithBackoff>;
+  const originalFetch = global.fetch;
+  const fetchMock = jest.fn();
 
   beforeEach(() => {
-    fetchWithBackoffMock.mockReset();
+    fetchMock.mockReset();
+    global.fetch = fetchMock as any;
+  });
+
+  afterEach(() => {
+    global.fetch = originalFetch;
   });
 
   it('posts the name and returns the new label', async () => {
-    fetchWithBackoffMock.mockResolvedValue({
+    const color = { backgroundColor: '#16a766', textColor: '#ffffff' };
+    fetchMock.mockResolvedValue({
       ok: true,
       status: 200,
-      json: async () => ({ id: 'Label_9', name: 'Travel', type: 'user' }),
-    } as Response);
+      json: async () => ({ id: 'Label_9', name: 'Travel', type: 'user', color }),
+    });
 
     const label = await new GmailApiService().createLabel('token', 'Travel');
 
-    expect(label).toMatchObject({ id: 'Label_9', name: 'Travel', type: 'user' });
-    const [url, options] = fetchWithBackoffMock.mock.calls[0];
+    expect(label).toEqual({ id: 'Label_9', name: 'Travel', type: 'user', ...color });
+    const [url, options] = fetchMock.mock.calls[0];
     expect(url).toMatch(/\/users\/me\/labels$/);
     expect(options.method).toBe('POST');
-    expect(JSON.parse(options.body as string)).toEqual({ name: 'Travel' });
+    expect(options.headers).toEqual({ Authorization: 'Bearer token', 'Content-Type': 'application/json' });
+    expect(JSON.parse(options.body)).toEqual({ name: 'Travel' });
   });
 
-  it('throws the status and message when Gmail refuses', async () => {
-    fetchWithBackoffMock.mockResolvedValue({
-      ok: false,
-      status: 409,
-      json: async () => ({ error: { message: 'Label name exists or conflicts' } }),
-    } as Response);
+  it.each([409, 503])('throws a GmailApiError without retrying on %s', async (status) => {
+    fetchMock.mockResolvedValue({ ok: false, status, json: async () => ({ error: { message: 'Refused' } }) });
 
-    await expect(new GmailApiService().createLabel('token', 'Travel')).rejects.toMatchObject({
-      status: 409,
-      message: 'Label name exists or conflicts',
-    });
+    const error = await new GmailApiService().createLabel('token', 'Travel').catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(GmailApiError);
+    expect(error).toMatchObject({ status, message: 'Refused' });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
