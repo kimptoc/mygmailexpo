@@ -370,11 +370,12 @@ export function InboxScreen() {
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id || 'INBOX';
     // Search results can each be in a different folder.
-    const searchChanges = activeSearch
-      ? getMoveChanges(emailState.emails.filter(e => ids.includes(e.id)), targetLabelId)
-      : null;
+    const listedEmails = emailState.emails.filter(e => ids.includes(e.id));
+    const searchChanges = activeSearch ? getMoveChanges(listedEmails, targetLabelId) : null;
     if (searchChanges?.length === 0) {
-      showToast(`${ids.length} email(s) already in this folder`);
+      showToast(listedEmails.length > 0
+        ? `${listedEmails.length} email(s) already in this folder`
+        : 'These emails are no longer in the results');
       clearSelection();
       return;
     }
@@ -427,7 +428,7 @@ export function InboxScreen() {
       setEmailState(prev => ({
         ...prev,
         emails: searchChanges
-          ? applyMoveToResults(prev.emails, searchChanges, result.succeeded)
+          ? applyMoveToResults(prev.emails, searchChanges, result.succeeded, activeSearch?.query ?? '')
           : prev.emails.filter(e => !succeededIds.has(e.id)),
       }));
       clearSelection();
@@ -560,8 +561,9 @@ export function InboxScreen() {
   const handleSelectFilterLabel = useCallback((label: GmailLabel) => {
     setFilterLabel(label);
     setShowLabelFilterModal(false);
-    if (activeSearch) clearList();
-  }, [activeSearch, clearList]);
+    // Choosing the same label again doesn't reload the list, so it must stay.
+    if (activeSearch && label.id !== filterLabel?.id) clearList();
+  }, [activeSearch, filterLabel?.id, clearList]);
 
   const handleClearFilterLabel = useCallback(() => {
     setFilterLabel(null);

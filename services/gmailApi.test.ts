@@ -220,6 +220,15 @@ describe('GmailApiService search', () => {
     expect(requestedParams().has('labelIds')).toBe(false);
   });
 
+  it.each([
+    ['ALL', 'in:trash bob', 'true'],
+    ['TRASH', 'bob', 'true'],
+    ['ALL', 'bob', null],
+  ])('includes Trash and Spam only when asked for (%s, %s)', async (labelId, query, expected) => {
+    await new GmailApiService().getEmailsByLabel('token', labelId, 20, undefined, query);
+    expect(requestedParams().get('includeSpamTrash')).toBe(expected);
+  });
+
   it('sends no query when only listing a folder', async () => {
     await new GmailApiService().getEmailsByLabel('token', 'INBOX');
     expect(requestedParams().has('q')).toBe(false);

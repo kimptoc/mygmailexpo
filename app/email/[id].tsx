@@ -180,14 +180,18 @@ const EmailDetailScreen = () => {
   const handleMoveToFolder = async (folder: any) => {
     const currentLabelId = folderId || 'INBOX';
     const targetLabelId = folder.id;
-    // Opened from search results, the email can be in any folder.
-    const searchChanges = email && folderId === ALL_MAIL_ID ? getMoveChanges([email], targetLabelId) : null;
-    if (searchChanges?.length === 0) {
-      showToast(`Email is already in ${folder.name}`);
-      return;
-    }
     setActionLoading(true);
     try {
+      // Opened from search results, the email can be in any folder. Look it up again, because an
+      // Undo tapped on this screen may have moved it since it loaded.
+      const searchChanges = folderId === ALL_MAIL_ID
+        ? getMoveChanges([await getEmailDetail(id)], targetLabelId)
+        : null;
+      if (searchChanges?.length === 0) {
+        showToast(`Email is already in ${folder.name}`);
+        setActionLoading(false);
+        return;
+      }
       throwIfAnyFailed(searchChanges
         ? await changeLabels(searchChanges)
         : await moveEmailsToLabel([id], targetLabelId, currentLabelId));

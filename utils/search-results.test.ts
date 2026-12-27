@@ -1,4 +1,4 @@
-import { applyMoveToResults, getMoveChanges, undoLabelChanges } from './search-results';
+import { applyMoveToResults, getMoveChanges, searchesTrashOrSpam, undoLabelChanges } from './search-results';
 
 const inInbox = { id: 'inbox', labelIds: ['INBOX', 'UNREAD', 'Label_other'] };
 const archived = { id: 'archived', labelIds: ['Label_other'] };
@@ -40,14 +40,30 @@ describe('applyMoveToResults', () => {
   it('keeps moved emails in the results with their new labels, and leaves failed ones alone', () => {
     const emails = [inInbox, archived];
     const changes = getMoveChanges(emails, 'Label_target');
-    expect(applyMoveToResults(emails, changes, ['inbox'])).toEqual([
-      { id: 'inbox', labelIds: ['UNREAD', 'Label_other', 'Label_target'] },
+    expect(applyMoveToResults(emails, changes, ['inbox'], 'bob')).toEqual([
+      { id: 'inbox', labelIds: ['UNREAD', 'Label_other', 'Label_target'], isUnread: true },
       archived,
     ]);
   });
 
-  it('drops emails moved to Trash', () => {
-    const changes = getMoveChanges([inInbox], 'TRASH');
-    expect(applyMoveToResults([inInbox, archived], changes, ['inbox'])).toEqual([archived]);
+  it('drops emails moved to Trash, unless the search covers Trash', () => {
+    const changes = getMoveChanges([archived], 'TRASH');
+    expect(applyMoveToResults([inInbox, archived], changes, ['archived'], 'bob')).toEqual([inInbox]);
+    expect(applyMoveToResults([inInbox, archived], changes, ['archived'], 'in:anywhere bob')).toEqual([
+      inInbox,
+      { id: 'archived', labelIds: ['Label_other', 'TRASH'], isUnread: false },
+    ]);
   });
+});
+
+describe('searchesTrashOrSpam', () => {
+  it.each(['in:trash', 'from:bob In:Spam', '{in:inbox in:trash}', 'in:anywhere bob', 'label:trash'])(
+    'is true for %s',
+    query => expect(searchesTrashOrSpam(query)).toBe(true)
+  );
+
+  it.each(['bob', '-in:trash bob', 'in:inbox', 'trash collection', 'in:trashy'])(
+    'is false for %s',
+    query => expect(searchesTrashOrSpam(query)).toBe(false)
+  );
 });

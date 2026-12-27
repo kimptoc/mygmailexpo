@@ -1,4 +1,5 @@
 import type { Email } from '@/types/gmail';
+import { withLabel, withoutLabel } from '@/utils/add-label';
 
 /** A label change for one email. It lists only labels that really change, so it can be undone exactly. */
 export interface LabelChange {
@@ -36,21 +37,34 @@ export function undoLabelChanges(changes: LabelChange[]): LabelChange[] {
   }));
 }
 
-/** Shows finished moves in the results. Gmail leaves Trash and Spam out of searches, so those emails go. */
+// Not -in:trash, which keeps those emails out.
+const TRASH_OR_SPAM_SEARCH = /(^|[\s({])(in|label):"?(trash|spam|anywhere)\b/i;
+
+/** Gmail leaves Trash and Spam out of a search unless it asks for them. */
+export function searchesTrashOrSpam(searchQuery: string): boolean {
+  return TRASH_OR_SPAM_SEARCH.test(searchQuery);
+}
+
+/** Shows finished moves in the results. Emails now in Trash or Spam go, unless the search covers those. */
 export function applyMoveToResults<T extends LabelledEmail>(
   emails: T[],
   changes: LabelChange[],
-  succeededIds: string[]
+  succeededIds: string[],
+  searchQuery: string
 ): T[] {
   const succeeded = new Set(succeededIds);
   const doneChanges = new Map(
     changes.filter(change => succeeded.has(change.id)).map(change => [change.id, change])
   );
+  const keepsTrashAndSpam = searchesTrashOrSpam(searchQuery);
   return emails.flatMap(email => {
     const change = doneChanges.get(email.id);
     if (!change) return [email];
-    if (change.addLabelIds.some(id => id === 'TRASH' || id === 'SPAM')) return [];
-    const kept = email.labelIds.filter(id => !change.removeLabelIds.includes(id));
-    return [{ ...email, labelIds: [...kept, ...change.addLabelIds] }];
+    const moved = change.addLabelIds.reduce(
+      withLabel,
+      change.removeLabelIds.reduce(withoutLabel, email)
+    );
+    const isGone = moved.labelIds.some(id => id === 'TRASH' || id === 'SPAM');
+    return isGone && !keepsTrashAndSpam ? [] : [moved];
   });
 }
