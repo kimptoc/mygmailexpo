@@ -1,4 +1,5 @@
 import { IconSymbol } from '@/components/ui/icon-symbol';
+import { APP_NAME } from '@/constants/app';
 import { useAuth } from '@/contexts/AuthContext';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useIsTintWhite } from '@/hooks/use-tint-contrast';
@@ -44,7 +45,7 @@ export function LoginScreen() {
           </View>
         </View>
 
-        <Text style={[styles.title, { color: textColor }]}>MyGmail</Text>
+        <Text style={[styles.title, { color: textColor }]}>{APP_NAME}</Text>
         <Text style={[styles.subtitle, { color: textColor + 'AA' }]}>
           View your Gmail inbox
         </Text>

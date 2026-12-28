@@ -6,6 +6,7 @@ import { ThemedView } from '@/components/themed-view';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { useThemeColor } from '@/hooks/use-theme-color';
 import { useMarkInteractive } from '@/hooks/useMarkInteractive';
+import { APP_NAME } from '@/constants/app';
 import buildInfo from '@/constants/build-info.json';
 import { formatAppVersion, formatBundleDate } from '@/utils/version-info';
 
@@ -25,14 +26,14 @@ export default function InfoScreen() {
     <ThemedView style={[styles.container, { backgroundColor }]}>
       <View style={styles.header}>
         <IconSymbol name="info.circle" size={48} color={textColor} style={{ marginBottom: 16 }} />
-        <ThemedText type="title">About MyGmail</ThemedText>
+        <ThemedText type="title">About {APP_NAME}</ThemedText>
       </View>
 
       <ScrollView style={styles.content} contentContainerStyle={styles.contentContainer}>
         <View style={styles.infoCard}>
           <View style={styles.infoRow}>
             <ThemedText style={styles.label}>App Name</ThemedText>
-            <ThemedText style={styles.value}>MyGmail Expo</ThemedText>
+            <ThemedText style={styles.value}>{APP_NAME}</ThemedText>
           </View>
 
           <View style={[styles.divider, { backgroundColor: separatorColor }]} />
