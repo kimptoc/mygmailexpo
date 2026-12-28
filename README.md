@@ -1,6 +1,6 @@
 [![Tests](https://github.com/kimptoc/mygmailexpo/actions/workflows/test.yml/badge.svg)](https://github.com/kimptoc/mygmailexpo/actions/workflows/test.yml)
 
-# Pigeonhole
+# MailRefiler
 
 The app used to be called MyGmail. The repository, the website address and the app ids still say `mygmailexpo`, because updates and sign-in depend on them.
 

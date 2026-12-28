@@ -3,4 +3,4 @@
  * under the app icon. The slug, scheme and app ids keep the old name: updates, sign-in and store
  * records depend on them.
  */
-export const APP_NAME = 'Pigeonhole';
+export const APP_NAME = 'MailRefiler';
