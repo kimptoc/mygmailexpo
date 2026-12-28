@@ -1,7 +1,7 @@
 import { Observe, ObserveRoot } from 'expo-observe';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, type Href, router, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { ActivityIndicator, StyleSheet, View, Text } from 'react-native';
+import { ActivityIndicator, Platform, StyleSheet, View, Text } from 'react-native';
 import 'react-native-reanimated';
 import { useFonts } from 'expo-font';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
@@ -12,6 +12,7 @@ import { AuthProvider, useAuth } from '@/contexts/AuthContext';
 import { ToastProvider } from '@/contexts/ToastContext';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { startStatusBarSync } from '@/utils/status-bar-sync';
+import { takeScreenToReopen } from '@/utils/website-update';
 
 // Every call replaces the whole configuration, so keep all options in this one.
 Observe.configure({
@@ -40,6 +41,14 @@ function AppContent() {
     fontsLoaded,
     fontError: fontError?.message || null,
   });
+
+  const isAppReady = authState.status === 'authenticated' && fontsLoaded;
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' || !isAppReady) return;
+    const screenUrl = takeScreenToReopen();
+    if (screenUrl) router.push(screenUrl as Href);
+  }, [isAppReady]);
 
   // Show loading screen while checking auth or loading fonts
   if (authState.status === 'loading' || !fontsLoaded) {
@@ -97,7 +106,7 @@ function RootLayout() {
 
 export default function ObservedRootLayout() {
   return (
-    <ObserveRoot errorBoundaryFallback={({ resetError }) => <AppErrorScreen onRetry={resetError} />}>
+    <ObserveRoot errorBoundaryFallback={(props) => <AppErrorScreen {...props} />}>
       <RootLayout />
     </ObserveRoot>
   );
