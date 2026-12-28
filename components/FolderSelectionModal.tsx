@@ -20,6 +20,7 @@ import { GmailLabel } from '@/types/folder';
 import { IconSymbol } from '@/components/ui/icon-symbol';
 import { buildFolderListItems, FolderListItem } from '@/utils/folder-list';
 import { createLabelErrorMessage, getNewLabelName, isLabelNameTaken } from '@/utils/new-label';
+import type { LabelStates } from '@/utils/add-label';
 import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 
 interface FolderSelectionModalProps {
@@ -32,6 +33,8 @@ interface FolderSelectionModalProps {
   folderFilter?: (folder: GmailLabel) => boolean;
   /** Offers to create a label named after the search text, then selects it. */
   canCreateLabel?: boolean;
+  /** Labels already on the emails. They are ticked and listed first, for picking labels to add or remove. */
+  labelStates?: LabelStates;
 }
 
 const MIN_COLUMN_WIDTH = 240;
@@ -45,6 +48,7 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
   title = 'Select Folder',
   folderFilter,
   canCreateLabel = false,
+  labelStates,
 }) => {
   const { folders: allFolders, recentFolders, loading, error, loadFolders, createFolder, addToRecentFolders } = useFolders();
   const folders = useMemo(
@@ -102,11 +106,13 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
       searchQuery,
       columnCount,
       recentLimit: 10,
+      appliedLabelIds: labelStates && Object.keys(labelStates),
     })
-  ), [filteredFolders, folders, recentFolders, searchQuery, columnCount]);
+  ), [labelStates, filteredFolders, folders, recentFolders, searchQuery, columnCount]);
 
   const handleSelectFolder = (folder: GmailLabel) => {
-    addToRecentFolders(folder);
+    // Removing a label isn't a sign that it will be picked again soon.
+    if (labelStates?.[folder.id] !== 'all') addToRecentFolders(folder);
     onSelectFolder(folder);
     handleClose();
   };
@@ -147,9 +153,10 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
     }
   };
 
-  const renderFolderItem = (folder: GmailLabel, iconName: 'clock' | 'folder') => {
-    const isSelected = currentFolderId === folder.id;
-    
+  const renderFolderItem = (folder: GmailLabel, iconName: 'tag' | 'clock' | 'folder') => {
+    const labelState = labelStates?.[folder.id];
+    const isSelected = currentFolderId === folder.id || labelState === 'all';
+
     return (
       <TouchableOpacity
         style={[
@@ -160,6 +167,11 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
         ]}
         onPress={() => handleSelectFolder(folder)}
         disabled={isCreating}
+        {...(labelStates && {
+          role: 'checkbox' as const,
+          'aria-checked': labelState === 'some' ? ('mixed' as const) : labelState === 'all',
+          'aria-label': folder.name,
+        })}
       >
         <View style={styles.folderIcon}>
           <IconSymbol name={iconName} size={20} color={textColor} />
@@ -167,6 +179,9 @@ const FolderSelectionModal: React.FC<FolderSelectionModalProps> = ({
         <ThemedText style={styles.folderName}>{folder.name}</ThemedText>
         {isSelected && (
           <IconSymbol name="checkmark" size={20} color={tintColor} />
+        )}
+        {labelState === 'some' && (
+          <IconSymbol name="minus" size={20} color={tintColor} />
         )}
       </TouchableOpacity>
     );

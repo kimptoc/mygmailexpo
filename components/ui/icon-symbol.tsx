@@ -20,6 +20,7 @@ const MAPPING = {
   'chevron.right': 'chevron-right',
   'folder': 'folder',
   'plus': 'add',
+  'minus': 'remove',
   'chevron.down': 'keyboard-arrow-down',
   'chevron.forward': 'chevron-right',
   'chevron.left': 'chevron-left',

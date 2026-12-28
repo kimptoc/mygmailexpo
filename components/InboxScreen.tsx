@@ -40,6 +40,7 @@ import {
   canAddLabel,
   getIdsWithLabel,
   getIdsWithoutLabel,
+  getLabelStates,
   labelChangedMessage,
   labelUnchangedMessage,
   STARRED_LABEL_ID,
@@ -94,7 +95,7 @@ export function InboxScreen() {
   const [actionLoading, setActionLoading] = useState(false);
   const [currentFolder, setCurrentFolder] = useState<GmailLabel | null>(null);
   const [showFolderModal, setShowFolderModal] = useState(false);
-  const [isAddingLabel, setIsAddingLabel] = useState(false);
+  const [isPickingLabels, setIsPickingLabels] = useState(false);
   const [showErrorModal, setShowErrorModal] = useState(false);
   const [batchErrorDetails, setBatchErrorDetails] = useState<{
     succeededCount: number;
@@ -546,14 +547,25 @@ export function InboxScreen() {
     setBatchErrorDetails(null);
   };
 
-  const openFolderModal = (addingLabel: boolean) => {
-    setIsAddingLabel(addingLabel);
+  const openFolderModal = (pickingLabels: boolean) => {
+    setIsPickingLabels(pickingLabels);
     setShowFolderModal(true);
   };
 
+  const selectedLabelStates = useMemo(
+    () => getLabelStates(emailState.emails.filter(email => selectedIds.has(email.id))),
+    [emailState.emails, selectedIds]
+  );
+
   const handleSelectFolder = useCallback((folder: GmailLabel) => {
-    if (isAddingLabel) {
-      handleSetLabel(folder.id, true);
+    if (isPickingLabels) {
+      const add = selectedLabelStates[folder.id] !== 'all';
+      if (!add && folder.id === folderId) {
+        // Without this folder's label, the emails leave the list.
+        handleRemoveLabelBatch();
+      } else {
+        handleSetLabel(folder.id, add);
+      }
       setShowFolderModal(false);
     } else if (isSelectionMode) {
       // Move selected emails to this folder
@@ -565,7 +577,7 @@ export function InboxScreen() {
       handleClearSearch();
       setShowFilterBar(false);
     }
-  }, [isAddingLabel, isSelectionMode, handleClearSearch, handleMoveToFolder, handleSetLabel]);
+  }, [isPickingLabels, selectedLabelStates, folderId, isSelectionMode, handleClearSearch, handleMoveToFolder, handleRemoveLabelBatch, handleSetLabel]);
 
   const handleSelectFilterLabel = useCallback((label: GmailLabel) => {
     setFilterLabel(label);
@@ -683,10 +695,11 @@ export function InboxScreen() {
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
         onSelectFolder={handleSelectFolder}
-        currentFolderId={isAddingLabel || activeSearch ? undefined : currentFolder?.id}
-        title={isAddingLabel ? 'Add Label' : undefined}
-        folderFilter={isAddingLabel ? canAddLabel : undefined}
-        canCreateLabel={isSelectionMode && !isAddingLabel}
+        currentFolderId={isPickingLabels || activeSearch ? undefined : currentFolder?.id}
+        title={isPickingLabels ? 'Labels' : undefined}
+        folderFilter={isPickingLabels ? canAddLabel : undefined}
+        canCreateLabel={isSelectionMode && !isPickingLabels}
+        labelStates={isPickingLabels ? selectedLabelStates : undefined}
       />
       <FolderSelectionModal
         visible={showLabelFilterModal}
@@ -766,7 +779,7 @@ export function InboxScreen() {
                   <TouchableOpacity
                     onPress={() => openFolderModal(true)}
                     style={styles.selectionActionButton}
-                    accessibilityLabel="Add label"
+                    accessibilityLabel="Labels"
                   >
                     <IconSymbol name="tag" size={iconSize} color={selectionHeaderText} />
                   </TouchableOpacity>

@@ -69,7 +69,7 @@ const FolderSelectionScreen = () => {
     })
   ), [folders, recentFolders, columnCount]);
 
-  const renderFolderItem = (folder: GmailLabel, iconName: 'clock' | 'folder') => (
+  const renderFolderItem = (folder: GmailLabel, iconName: 'tag' | 'clock' | 'folder') => (
     <TouchableOpacity
       style={[
         styles.folderItem,
