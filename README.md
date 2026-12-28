@@ -1,6 +1,8 @@
 [![Tests](https://github.com/kimptoc/mygmailexpo/actions/workflows/test.yml/badge.svg)](https://github.com/kimptoc/mygmailexpo/actions/workflows/test.yml)
 
-# Welcome to your Expo app 👋
+# Pigeonhole
+
+The app used to be called MyGmail. The repository, the website address and the app ids still say `mygmailexpo`, because updates and sign-in depend on them.
 
 Its a simple gmail client that lists my emails in my inbox
 Support google authentication and then show emails in the inbox.
