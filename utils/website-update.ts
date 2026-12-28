@@ -68,7 +68,8 @@ export function reloadIntoScreen(screenUrl: string) {
   } catch {
     // Without storage the reload ends on the home screen.
   }
-  window.location.assign('/');
+  // Replaces the old page, so Back can't return to it.
+  window.location.replace('/');
 }
 
 /** Returns the screen to open after a reload, once. */

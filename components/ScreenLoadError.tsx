@@ -13,7 +13,7 @@ import { buildScreenUrl, claimAutoReload, isFileGone, reloadIntoScreen } from '@
  * updated while this page was open, it reloads into the new version and reopens the screen.
  */
 export function ScreenLoadError({ fileUrl }: { fileUrl: string | undefined }) {
-  const [status, setStatus] = useState<'checking' | 'updating' | 'failed'>('checking');
+  const [status, setStatus] = useState<'checking' | 'updating' | 'still-outdated' | 'failed'>('checking');
   const spinnerColor = useThemeColor({}, 'text');
   const pathname = usePathname();
   const segments = useSegments();
@@ -25,7 +25,9 @@ export function ScreenLoadError({ fileUrl }: { fileUrl: string | undefined }) {
   useEffect(() => {
     let isCurrent = true;
     isFileGone(fileUrl).then((isGone) => {
-      if (isCurrent) setStatus(isGone && claimAutoReload() ? 'updating' : 'failed');
+      if (!isCurrent) return;
+      if (!isGone) setStatus('failed');
+      else setStatus(claimAutoReload() ? 'updating' : 'still-outdated');
     });
     return () => {
       isCurrent = false;
@@ -36,11 +38,15 @@ export function ScreenLoadError({ fileUrl }: { fileUrl: string | undefined }) {
     if (status === 'updating') reloadIntoScreen(screenUrl);
   }, [status, screenUrl]);
 
-  if (status === 'failed') {
+  if (status === 'failed' || status === 'still-outdated') {
     return (
       <ErrorMessage
         title="This page didn't load"
-        message="Check your connection, then try again."
+        message={
+          status === 'failed'
+            ? 'Check your connection, then try again.'
+            : 'The website was updated. Try again to get the latest version.'
+        }
         onRetry={() => reloadIntoScreen(screenUrl)}
       />
     );

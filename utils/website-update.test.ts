@@ -62,10 +62,15 @@ describe('isFileGone', () => {
     expect(await isFileGone(URL_OF_FILE)).toBe(expected);
   });
 
-  it('is false when offline or when the address is unknown', async () => {
+  it('is false when offline', async () => {
     global.fetch = jest.fn().mockRejectedValue(new TypeError('Failed to fetch'));
     expect(await isFileGone(URL_OF_FILE)).toBe(false);
+  });
+
+  it('does not check an unknown address', async () => {
+    global.fetch = jest.fn();
     expect(await isFileGone(undefined)).toBe(false);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 });
 
@@ -100,11 +105,11 @@ describe('buildScreenUrl', () => {
 });
 
 describe('reopening a screen after a reload', () => {
-  const assign = jest.fn();
+  const replace = jest.fn();
 
   beforeEach(() => {
-    assign.mockClear();
-    (globalThis as { window?: unknown }).window = { location: { assign } };
+    replace.mockClear();
+    (globalThis as { window?: unknown }).window = { location: { replace } };
   });
 
   afterEach(() => {
@@ -115,7 +120,7 @@ describe('reopening a screen after a reload', () => {
     setWorkingStorage();
     reloadIntoScreen('/email/1?subject=Hi');
 
-    expect(assign).toHaveBeenCalledWith('/');
+    expect(replace).toHaveBeenCalledWith('/');
     expect(takeScreenToReopen()).toBe('/email/1?subject=Hi');
     expect(takeScreenToReopen()).toBeNull();
   });
@@ -130,7 +135,7 @@ describe('reopening a screen after a reload', () => {
     setBlockedStorage();
     reloadIntoScreen('/email/1');
 
-    expect(assign).toHaveBeenCalledWith('/');
+    expect(replace).toHaveBeenCalledWith('/');
     expect(takeScreenToReopen()).toBeNull();
   });
 });
