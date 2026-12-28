@@ -2,6 +2,7 @@ import {
   canAddLabel,
   getIdsWithLabel,
   getIdsWithoutLabel,
+  getLabelStates,
   isChipLabel,
   isStarred,
   labelChangedMessage,
@@ -64,6 +65,18 @@ describe('getIdsWithLabel', () => {
       { id: 'c', labelIds: ['STARRED'] },
     ];
     expect(getIdsWithLabel(emails, ['a', 'b'], 'STARRED')).toEqual(['a']);
+  });
+});
+
+describe('getLabelStates', () => {
+  it('tells labels on every email from labels on only some', () => {
+    const emails = [{ labelIds: ['INBOX', 'Label_1'] }, { labelIds: ['INBOX'] }];
+    expect(getLabelStates(emails)).toEqual({ INBOX: 'all', Label_1: 'some' });
+  });
+
+  it('is empty without emails or labels', () => {
+    expect(getLabelStates([])).toEqual({});
+    expect(getLabelStates([{ labelIds: [] }])).toEqual({});
   });
 });
 

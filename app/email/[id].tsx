@@ -30,6 +30,7 @@ import { useActionButtonColors } from '@/hooks/use-tint-contrast';
 import { ALL_MAIL_ID, getEmailsAction } from '@/utils/folder-actions';
 import {
   canAddLabel,
+  getLabelStates,
   isChipLabel,
   isStarred,
   STARRED_LABEL_ID,
@@ -69,7 +70,7 @@ const EmailDetailScreen = () => {
   const [isTogglingStar, setIsTogglingStar] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [showFolderModal, setShowFolderModal] = useState(false);
-  const [isAddingLabel, setIsAddingLabel] = useState(false);
+  const [isPickingLabels, setIsPickingLabels] = useState(false);
   const [webViewHeight, setWebViewHeight] = useState(windowHeight - 250);
   const [iframeHeight, setIframeHeight] = useState(300);
   const measuredHeightRef = useRef(false);
@@ -151,10 +152,11 @@ const EmailDetailScreen = () => {
     }
   };
 
+  // From search results the only removal that leaves this screen is Archive.
+  const sourceFolderId = !folderId || folderId === ALL_MAIL_ID ? 'INBOX' : folderId;
+
   const handleArchiveOrRemove = async () => {
     setActionLoading(true);
-    // From search results the only removal on offer is Archive.
-    const sourceFolderId = !folderId || folderId === ALL_MAIL_ID ? 'INBOX' : folderId;
     const isArchive = sourceFolderId === 'INBOX';
     try {
       throwIfAnyFailed(await removeLabelFromEmails([id], sourceFolderId));
@@ -220,35 +222,38 @@ const EmailDetailScreen = () => {
     }
   };
 
-  const handleAddLabel = async (label: GmailLabel) => {
+  const handleToggleLabel = async (label: GmailLabel) => {
     if (!email) return;
-    const alreadyLabelled = email.labelIds.includes(label.id);
+    const add = !email.labelIds.includes(label.id);
+    if (!add && label.id === sourceFolderId) {
+      // Without this folder's label, the email leaves the list it was opened from.
+      await handleArchiveOrRemove();
+      return;
+    }
+    const setLabel = (on: boolean) =>
+      on ? addLabelsToEmails([id], [label.id]) : removeLabelFromEmails([id], label.id);
+    const showLabel = (on: boolean) =>
+      setEmail(prev => prev && (on ? withLabel : withoutLabel)(prev, label.id));
     setActionLoading(true);
     try {
-      const result = await addLabelsToEmails([id], [label.id]);
-      throwIfAnyFailed(result);
+      throwIfAnyFailed(await setLabel(add));
       setLabelsMap(prev => ({ ...prev, [label.id]: label }));
-      setEmail(prev => prev && withLabel(prev, label.id));
-      if (alreadyLabelled) {
-        showToast(`Email already had the label ${label.name}`);
-      } else {
-        showUndoToast(
-          `Label ${label.name} added`,
-          {
-            id: `add-label-${id}-${Date.now()}`,
-            label: 'Undo',
-            undo: async () => {
-              const undoResult = await removeLabelFromEmails([id], label.id);
-              throwIfAnyFailed(undoResult);
-              setEmail(prev => prev && withoutLabel(prev, label.id));
-            }
+      showLabel(add);
+      showUndoToast(
+        `Label ${label.name} ${add ? 'added' : 'removed'}`,
+        {
+          id: `set-label-${id}-${Date.now()}`,
+          label: 'Undo',
+          undo: async () => {
+            throwIfAnyFailed(await setLabel(!add));
+            showLabel(!add);
           }
-        );
-      }
+        }
+      );
     } catch (err: any) {
-      console.error('Error adding label:', err);
-      reportFailure('Add label', err);
-      showToast(err.message || 'Failed to add label', 'error');
+      console.error('Error changing label:', err);
+      reportFailure('Change label', err);
+      showToast(err.message || `Failed to ${add ? 'add' : 'remove'} label`, 'error');
     } finally {
       setActionLoading(false);
     }
@@ -298,8 +303,8 @@ const EmailDetailScreen = () => {
     }
   };
 
-  const openFolderModal = (addingLabel: boolean) => {
-    setIsAddingLabel(addingLabel);
+  const openFolderModal = (pickingLabels: boolean) => {
+    setIsPickingLabels(pickingLabels);
     setShowFolderModal(true);
   };
 
@@ -307,6 +312,8 @@ const EmailDetailScreen = () => {
     () => getEmailsAction(folderId ?? 'INBOX', email ? [email] : []),
     [folderId, email]
   );
+
+  const labelStates = useMemo(() => getLabelStates(email ? [email] : []), [email]);
 
   const handleOpenInGmail = () => {
     if (!email) return;
@@ -390,11 +397,12 @@ const EmailDetailScreen = () => {
       <FolderSelectionModal
         visible={showFolderModal}
         onClose={() => setShowFolderModal(false)}
-        onSelectFolder={isAddingLabel ? handleAddLabel : handleMoveToFolder}
-        currentFolderId={isAddingLabel ? undefined : (folderId || 'INBOX')}
-        title={isAddingLabel ? 'Add Label' : undefined}
-        folderFilter={isAddingLabel ? canAddLabel : undefined}
-        canCreateLabel={!isAddingLabel}
+        onSelectFolder={isPickingLabels ? handleToggleLabel : handleMoveToFolder}
+        currentFolderId={isPickingLabels ? undefined : (folderId || 'INBOX')}
+        title={isPickingLabels ? 'Labels' : undefined}
+        folderFilter={isPickingLabels ? canAddLabel : undefined}
+        canCreateLabel={!isPickingLabels}
+        labelStates={isPickingLabels ? labelStates : undefined}
       />
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -439,8 +447,8 @@ const EmailDetailScreen = () => {
               <TouchableOpacity
                 onPress={() => openFolderModal(true)}
                 style={[styles.actionButton, styles.actionHitSlop]}
-                accessibilityLabel="Add label"
-                {...{ title: "Add label" } as any}
+                accessibilityLabel="Labels"
+                {...{ title: "Labels" } as any}
               >
                 <IconSymbol name="tag" size={isLargeScreen ? 28 : 22} color={textColor} />
               </TouchableOpacity>

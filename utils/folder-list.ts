@@ -1,8 +1,8 @@
 import type { GmailLabel } from '@/types/folder';
 
 export type FolderListItem =
-  | { type: 'header'; id: 'recent' | 'all'; title: string }
-  | { type: 'folder'; id: string; folder: GmailLabel; icon: 'clock' | 'folder' }
+  | { type: 'header'; id: 'applied' | 'recent' | 'all'; title: string }
+  | { type: 'folder'; id: string; folder: GmailLabel; icon: 'tag' | 'clock' | 'folder' }
   | { type: 'spacer'; id: string };
 
 interface BuildFolderListItemsOptions {
@@ -12,6 +12,8 @@ interface BuildFolderListItemsOptions {
   filteredFolders?: GmailLabel[];
   searchQuery?: string;
   recentLimit?: number;
+  /** Labels already on the emails. They are listed first, and only there. */
+  appliedLabelIds?: string[];
 }
 
 export const buildFolderListItems = ({
@@ -21,12 +23,16 @@ export const buildFolderListItems = ({
   filteredFolders,
   searchQuery,
   recentLimit,
+  appliedLabelIds = [],
 }: BuildFolderListItemsOptions): FolderListItem[] => {
-  const baseFolders = filteredFolders ?? folders;
+  const appliedIds = new Set(appliedLabelIds);
+  const matchingFolders = filteredFolders ?? folders;
+  const appliedFolders = matchingFolders.filter(folder => appliedIds.has(folder.id));
+  const baseFolders = matchingFolders.filter(folder => !appliedIds.has(folder.id));
   const filteredSet = new Set(baseFolders.map(folder => folder.id));
   const recentResolved = recentFolderIds
     .map(id => folders.find(folder => folder.id === id))
-    .filter((folder): folder is GmailLabel => !!folder);
+    .filter((folder): folder is GmailLabel => !!folder && !appliedIds.has(folder.id));
 
   const recentVisible = searchQuery
     ? recentResolved.filter(folder => filteredSet.has(folder.id))
@@ -41,7 +47,7 @@ export const buildFolderListItems = ({
   const items: FolderListItem[] = [];
   let columnIndex = 0;
 
-  const pushHeader = (id: 'recent' | 'all', title: string) => {
+  const pushHeader = (id: 'applied' | 'recent' | 'all', title: string) => {
     if (columnCount > 1 && columnIndex === 1) {
       items.push({ type: 'spacer', id: `${id}-spacer-pre` });
       columnIndex = 0;
@@ -52,6 +58,16 @@ export const buildFolderListItems = ({
     }
     columnIndex = 0;
   };
+
+  if (appliedFolders.length > 0) {
+    pushHeader('applied', 'Current Labels');
+    appliedFolders.forEach(folder => {
+      items.push({ type: 'folder', id: folder.id, folder, icon: 'tag' });
+      if (columnCount > 1) {
+        columnIndex = (columnIndex + 1) % 2;
+      }
+    });
+  }
 
   if (recentLimited.length > 0) {
     pushHeader('recent', 'Recent Folders');

@@ -34,6 +34,17 @@ export function getIdsWithLabel(
   return ids.filter(id => !withoutIt.has(id));
 }
 
+/** Whether a label is on all of the emails or only some. Labels on none are left out. */
+export type LabelStates = Record<string, 'all' | 'some'>;
+
+export function getLabelStates(emails: Pick<Email, 'labelIds'>[]): LabelStates {
+  const states: LabelStates = {};
+  for (const labelId of new Set(emails.flatMap(email => email.labelIds))) {
+    states[labelId] = emails.every(email => email.labelIds.includes(labelId)) ? 'all' : 'some';
+  }
+  return states;
+}
+
 type Labelled = Pick<Email, 'labelIds'> & Partial<Pick<Email, 'isUnread'>>;
 
 export function withLabel<T extends Labelled>(email: T, labelId: string): T {
