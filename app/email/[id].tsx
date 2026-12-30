@@ -182,6 +182,11 @@ const EmailDetailScreen = () => {
   const handleMoveToFolder = async (folder: any) => {
     const currentLabelId = folderId || 'INBOX';
     const targetLabelId = folder.id;
+    // Gmail refuses to add and remove the same label.
+    if (targetLabelId === currentLabelId) {
+      showToast(`Email is already in ${folder.name}`);
+      return;
+    }
     setActionLoading(true);
     try {
       // Opened from search results, the email can be in any folder. Look it up again, because an
