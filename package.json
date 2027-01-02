@@ -71,7 +71,7 @@
     "typescript": "~6.0.3"
   },
   "optionalDependencies": {
-    "canvas": "^2.11.2"
+    "canvas": "^3.2.5"
   },
   "expo": {
     "install": {
