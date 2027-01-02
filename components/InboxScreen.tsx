@@ -111,6 +111,7 @@ export function InboxScreen() {
   // The submitted search. While it is set, the list shows its results instead of the current folder.
   const [activeSearch, setActiveSearch] = useState<{ query: string } | null>(null);
   const latestLoadRef = useRef(0);
+  const isReloadingRef = useRef(false);
   const [filterLabel, setFilterLabel] = useState<GmailLabel | null>(null);
   const [showLabelFilterModal, setShowLabelFilterModal] = useState(false);
   const progressAnimation = useRef(new Animated.Value(0)).current;
@@ -177,6 +178,7 @@ export function InboxScreen() {
 
     // Anything still loading is for an older list, so its result is dropped.
     const loadId = ++latestLoadRef.current;
+    isReloadingRef.current = true;
     setIsLoadingMore(false);
     if (refresh) {
       setIsRefreshing(true);
@@ -204,7 +206,10 @@ export function InboxScreen() {
         nextPageToken: undefined,
       });
     } finally {
-      if (loadId === latestLoadRef.current) setIsRefreshing(false);
+      if (loadId === latestLoadRef.current) {
+        isReloadingRef.current = false;
+        setIsRefreshing(false);
+      }
     }
   }, [getAccessToken, getEmailsByLabel, listSource]);
 
@@ -306,10 +311,13 @@ export function InboxScreen() {
   const updateListedEmails = useCallback((loadId: number, update: (emails: Email[]) => Email[]) => {
     if (loadId === latestLoadRef.current) {
       // Drops a reload that began before the change, as it could bring the old list back.
+      const droppedReload = isReloadingRef.current;
+      isReloadingRef.current = false;
       latestLoadRef.current += 1;
       setIsRefreshing(false);
       setIsLoadingMore(false);
       setEmailState(prev => ({ ...prev, isLoading: false, emails: update(prev.emails) }));
+      if (droppedReload) triggerRefresh();
     } else {
       triggerRefresh();
     }
@@ -382,6 +390,12 @@ export function InboxScreen() {
     const loadId = latestLoadRef.current;
     const ids = Array.isArray(idsToProcess) ? idsToProcess : Array.from(selectedIds);
     const sourceFolderId = currentFolder?.id || 'INBOX';
+    // Gmail refuses to add and remove the same label.
+    if (!activeSearch && targetLabelId === sourceFolderId) {
+      showToast(`${ids.length} email(s) already in this folder`);
+      clearSelection();
+      return;
+    }
     // Search results can each be in a different folder.
     const listedEmails = emailState.emails.filter(e => ids.includes(e.id));
     const searchChanges = activeSearch ? getMoveChanges(listedEmails, targetLabelId) : null;
@@ -575,9 +589,11 @@ export function InboxScreen() {
       setCurrentFolder(folder);
       setFilterLabel(null);
       handleClearSearch();
+      // Choosing the open folder again may not reload the list, so it must stay.
+      if (folder.id !== folderId) clearList();
       setShowFilterBar(false);
     }
-  }, [isPickingLabels, selectedLabelStates, folderId, isSelectionMode, handleClearSearch, handleMoveToFolder, handleRemoveLabelBatch, handleSetLabel]);
+  }, [isPickingLabels, selectedLabelStates, folderId, isSelectionMode, handleClearSearch, clearList, handleMoveToFolder, handleRemoveLabelBatch, handleSetLabel]);
 
   const handleSelectFilterLabel = useCallback((label: GmailLabel) => {
     setFilterLabel(label);
@@ -666,28 +682,6 @@ export function InboxScreen() {
     />
   );
   const isLoadingList = emailState.isLoading && emailState.emails.length === 0;
-
-  // While searching, the search box stays on screen.
-  if (isLoadingList && !activeSearch && !showFilterBar) {
-    return (
-      <View style={[styles.container, { backgroundColor }]}>
-        <View style={[styles.header, { borderBottomColor: textColor + '20' }]}>
-          <View style={styles.headerAccount}>
-            <View style={styles.folderSelector}>
-              <IconSymbol name="folder" size={20} color={tintColor} />
-              <Text numberOfLines={1} style={[styles.headerTitle, { color: textColor }]}>
-                {currentFolder ? currentFolder.name : 'Inbox'}
-              </Text>
-            </View>
-            <Text numberOfLines={1} style={[styles.headerSubtitle, { color: textColor + '80' }]}>
-              {userEmail}
-            </Text>
-          </View>
-        </View>
-        {skeletonList}
-      </View>
-    );
-  }
 
   return (
     <View style={[styles.container, { backgroundColor }]}>
